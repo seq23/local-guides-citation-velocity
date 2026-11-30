@@ -28,3 +28,7 @@ try {
 } finally {
   for (const [rel, buf] of saved) { const abs = path.join(ROOT, rel); if (buf === null) fs.rmSync(abs, { force: true }); else fs.writeFileSync(abs, buf); }
 }
+
+// Same module, same CI step (validate-repo.yml runs this file): a no-op refreeze on a
+// new day must leave the committed registry byte-identical.
+require('./test_frozen_registry_date_stable.js');
