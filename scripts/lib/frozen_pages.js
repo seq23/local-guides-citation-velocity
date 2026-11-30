@@ -58,12 +58,19 @@ function routeToRenderedRel(route) {
 }
 function cacheRelForHash(hash) { return `${CACHE_DIR_REL}/${hash.slice(0, 2)}/${hash}.html.gz`; }
 function loadRegistry() { return readJson(REGISTRY_PATH, { schema_version: '2.0', authority: 'docs/PAGE_RELEASE_LAW.md', generated_at: stableNow(), count: 0, pages: [] }); }
+// The registry is committed, and the build saves it. A save that changes nothing but
+// the date made every build on a new day a source mutation (canonical-domains HARD_FAIL
+// in Search Outcomes Weekly, 26-29 Nov 2026, which runs before that day's Search Loop
+// commit). So updated_at moves only when the content of the registry moves.
+function registryBody(registry) { const { updated_at, ...rest } = registry; return JSON.stringify(rest); }
 function saveRegistry(registry) {
   registry.schema_version = '2.0';
   registry.authority = 'docs/PAGE_RELEASE_LAW.md';
   registry.count = (registry.pages || []).length;
-  registry.updated_at = stableNow();
   registry.pages = (registry.pages || []).slice().sort((a, b) => a.route.localeCompare(b.route));
+  const onDisk = readJson(REGISTRY_PATH, null);
+  const unchanged = onDisk && onDisk.updated_at && registryBody(onDisk) === registryBody(registry);
+  registry.updated_at = unchanged ? onDisk.updated_at : stableNow();
   writeJsonAtomic(REGISTRY_PATH, registry);
 }
 function admissionPages() { return readJson(ADMISSION_PATH, { pages: [] }).pages || []; }
@@ -126,6 +133,10 @@ function recordForPage(page, previous = null) {
   if (!fs.existsSync(renderedAbs)) throw new Error(`Cannot freeze missing rendered route ${route} -> ${renderedRel}`);
   const buffer = fs.readFileSync(renderedAbs);
   const cache = writeCache(buffer);
+  const sourceFingerprint = sha256(Buffer.from(JSON.stringify({ path: route, source_file: page.source_file, generator: page.generator, admission_basis: page.admission_basis }), 'utf8'));
+  // A refreeze that accepts the same bytes from the same source keeps its date (like
+  // accepted_lastmod above): no-op refreezes are not bumps, so a rebuild is byte-stable.
+  const sameAsBefore = Boolean(previous && previous.refrozen_at && previous.accepted_html_sha256 === cache.htmlHash && previous.cache_sha256 === cache.cacheHash && previous.source_fingerprint === sourceFingerprint);
   return {
     route,
     state: 'FROZEN',
@@ -145,9 +156,9 @@ function recordForPage(page, previous = null) {
     source_owner: page.source_owner || previous?.source_owner || '',
     source_file: page.source_file || previous?.source_file || '',
     generator: page.generator || previous?.generator || '',
-    source_fingerprint: sha256(Buffer.from(JSON.stringify({ path: route, source_file: page.source_file, generator: page.generator, admission_basis: page.admission_basis }), 'utf8')),
+    source_fingerprint: sourceFingerprint,
     frozen_at: previous?.frozen_at || stableNow(),
-    refrozen_at: previous ? stableNow() : null,
+    refrozen_at: previous ? (sameAsBefore ? previous.refrozen_at : stableNow()) : null,
     transaction: null
   };
 }
