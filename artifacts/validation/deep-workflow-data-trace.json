@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0",
-  "generated_at": "2026-12-03T16:41:35.328Z",
+  "generated_at": "2026-12-04T22:16:39.661Z",
   "status": "PASS",
   "workflow_count": 15,
   "errors": [],
@@ -681,9 +681,15 @@
       "status": "PASS",
       "commands": [
         {
-          "command": "set -euo pipefail\nweek=$(date -u +%G-W%V)\nrun=true\nbackfill=false\nif [ \"$SCHEDULE\" = \"0 5,17,20,23 * * 3\" ] || [ \"$SCHEDULE\" = \"30 12 * * 0,4-6\" ]; then\nif gh api \"repos/$REPO/contents/reports/search_outcomes/$week.json?ref=main\" --silent 2>/dev/null; then\nrun=false\nif [ \"$SCHEDULE\" = \"0 5,17,20,23 * * 3\" ]; then backfill=true; fi\necho \"catch-up: $week report already on main (backfill=$backfill)\"\nelse\necho \"catch-up: $week report missing on main; running\"\nfi\nfi\n{\necho \"run=$run\"\necho \"backfill=$backfill\"\necho \"week=$week\"\n} >> \"$GITHUB_OUTPUT\"\necho \"schedule='${SCHEDULE:-dispatch}' week=$week run=$run backfill=$backfill\"",
+          "command": "node scripts/search_console/weekly_summary_guard.mjs",
           "status": "PASS",
-          "checks": [],
+          "checks": [
+            {
+              "type": "file",
+              "path": "scripts/search_console/weekly_summary_guard.mjs",
+              "ok": true
+            }
+          ],
           "direct_npm_scripts": [],
           "transitive_npm_scripts": []
         },
@@ -788,7 +794,7 @@
     },
     {
       "workflow": "validate-repo.yml",
-      "command_count": 16,
+      "command_count": 17,
       "status": "PASS",
       "commands": [
         {
@@ -899,6 +905,13 @@
               "ok": true
             }
           ],
+          "direct_npm_scripts": [],
+          "transitive_npm_scripts": []
+        },
+        {
+          "command": "node --test scripts/tests/test_weekly_summary_guard.mjs",
+          "status": "PASS",
+          "checks": [],
           "direct_npm_scripts": [],
           "transitive_npm_scripts": []
         },
