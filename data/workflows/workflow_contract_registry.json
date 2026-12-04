@@ -474,19 +474,22 @@
       "name": "Search Outcomes Weekly",
       "lane": "measurement",
       "triggers": [
-        "schedule:8 0 * * 3 (Wednesday primary report, UTC)",
-        "schedule:0 5,17,20,23 * * 3 (Wednesday report catch-up or summary backfill, UTC)",
-        "schedule:30 12 * * 0,4-6 (Thursday through Sunday missing-report catch-up, UTC)",
+        "schedule:8 1 * * 2 (Tuesday primary full report, 37h before the Wednesday 14:15 UTC email, UTC)",
+        "schedule:0 6,16 * * 2 (Tuesday catch-up: missing report -> full run, no in-week summary artifact -> backfill, UTC)",
+        "schedule:0 5,15,21 * * 3 (Wednesday catch-up, same decision, UTC)",
+        "schedule:30 12 * * 0,4-6 (Thursday through Sunday catch-up, same decision, UTC)",
         "workflow_dispatch"
       ],
       "manual_ready": true,
       "mutates_repo": true,
       "permissions": [
         "contents: write",
-        "issues: write"
+        "issues: write",
+        "actions: read"
       ],
       "timeout_minutes": 45,
       "commands": [
+        "node scripts/search_console/weekly_summary_guard.mjs",
         "python3 scripts/search_console/search_outcomes_weekly.py --mode report reports/search_outcomes",
         "python3 scripts/search_console/free_discovery.py",
         "node scripts/search_console/spry_weekly_summary.mjs",
@@ -512,11 +515,11 @@
         "artifact search-outcomes-<week>-<run_id>",
         "one GitHub issue per RED site in this repo, closed when the site is GREEN",
         "data/discovery/<ISO-week>/<host>.json per seeded property and data/discovery/measured_targets_snapshot.json (committed)",
-        "artifact spry-weekly-summary (spry-weekly-summary.json), uploaded before the commit step or rebuilt from the committed report by Wednesday catch-up, read by Boss OS for the one Spry Labs weekly email (08:15 Central Wednesday); no email is sent from this workflow"
+        "artifact spry-weekly-summary (spry-weekly-summary.json), uploaded before the commit step, or rebuilt from the committed report by any catch-up run (Tuesday, Wednesday, Thursday-Sunday) that finds no spry-weekly-summary artifact created inside the current ISO week, read by Boss OS for the one Spry Labs weekly email (08:15 Central Wednesday); no email is sent from this workflow"
       ],
       "upstream": [],
       "downstream": [],
-      "failure_boundary": "Exits non-zero when the account reads zero properties or an issue cannot be created. Coverage files that do not exist are reported as 'no coverage file', never a failure. The spry-weekly-summary artifact is built from the finished report and uploaded before the commit step, so a commit-step failure still turns the run red but never withholds the week's figures from Boss OS; Wednesday catch-up rebuilds the artifact from this ISO week’s report on main in a read-only job when the report exists. A missing summary file fails either upload (if-no-files-found: error). Commits only the report pair and data/discovery/<week>/, only after validate:release passes on the rebased tree. Discovery makes zero model calls and requests only free hosts (enforced in free_discovery.py); a blocked source is recorded as unavailable, and zero candidates from every source is a NAMED STOP carried in the report."
+      "failure_boundary": "Exits non-zero when the account reads zero properties or an issue cannot be created. Coverage files that do not exist are reported as 'no coverage file', never a failure. The spry-weekly-summary artifact is built from the finished report and uploaded before the commit step, so a commit-step failure still turns the run red but never withholds the week's figures from Boss OS; Any catch-up run rebuilds the artifact from this ISO week’s report on main in a read-only job when the report exists and no spry-weekly-summary artifact was created inside the current ISO week (scripts/search_console/weekly_summary_guard.mjs, decision table in scripts/tests/test_weekly_summary_guard.mjs); a failed report or artifact read runs the full report instead, never nothing. A missing summary file fails either upload (if-no-files-found: error). Commits only the report pair and data/discovery/<week>/, only after validate:release passes on the rebased tree. Discovery makes zero model calls and requests only free hosts (enforced in free_discovery.py); a blocked source is recorded as unavailable, and zero candidates from every source is a NAMED STOP carried in the report."
     },
     {
       "file": "entity-backlink-watch.yml",

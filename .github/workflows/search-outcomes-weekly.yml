@@ -1,15 +1,27 @@
 name: Search Outcomes Weekly
 
 # One place that answers "is the search work helping" across the portfolio.
-# Start Wednesday at 00:08 UTC to give the 08:15 Central email time to receive
-# the artifact. In November 2026, GitHub delivered scheduled events up to 11h26m
-# late. Keep the start off the hour and well ahead of the email.
 # Report -> RED issues opened/updated/closed -> free query discovery (seeded only
 # from the report's measured queries; $0, no keys, no model calls) -> artifact ->
 # spry-weekly-summary.json, uploaded as the artifact `spry-weekly-summary` ->
 # validated commit of reports/search_outcomes/<ISO-week>.{md,json} and
 # data/discovery/<ISO-week>/. NO EMAIL FROM HERE (1 Nov 2026): Boss OS sends
-# the ONE "Spry Labs weekly" email at 08:15 Central with a short section from it.
+# the ONE "Spry Labs weekly" email at 08:15 Central Wednesday (14:15 UTC) with a
+# short section from it.
+#
+# WHEN, rebuilt 2 Dec 2026 from measured runs. GitHub delivered ONE of this
+# workflow's five Wednesday scheduled events on 25 Nov (21h40m late) and ONE on
+# 2 Dec (21h18m late), both after the email had gone. More crons on the same
+# workflow are not retries (PR #311 added four; GitHub dropped them). The
+# mechanism is slack: the primary report runs TUESDAY 01:08 UTC, 37h07m before
+# the email (Tuesday and Wednesday share one ISO week label). The other crons
+# are a secondary net, and every one of them asks the question Boss OS depends
+# on - is there a spry-weekly-summary artifact created inside this ISO week? -
+# in scripts/search_console/weekly_summary_guard.mjs (decision table pinned by
+# scripts/tests/test_weekly_summary_guard.mjs): report missing -> full run;
+# report on main but no in-week artifact -> read-only summary backfill; both
+# present -> nothing. A read that fails runs the full report (unknown is never
+# "done"). A dispatch is always a full run.
 #
 # The summary is uploaded BEFORE the commit (11 Nov 2026). It is derived only from
 # the finished report, so a validation failure, rebase conflict or lost push race
@@ -17,20 +29,19 @@ name: Search Outcomes Weekly
 # every Wednesday run 4-11 Nov (canonical-domains PREPARE write, fixed in
 # scripts/validation/run_validation_registry.js). The job still goes red when the
 # commit fails.
-#
-# Catch-up runs build any missing report. Wednesday retries can also upload the
-# summary from the report already on main. Thursday through Sunday only repair
-# missing reports. Monday and Tuesday are excluded to keep the report on schedule.
 on:
   schedule:
-    - cron: "8 0 * * 3"
-    - cron: "0 5,17,20,23 * * 3"
-    - cron: "30 12 * * 0,4-6"
+    - cron: "8 1 * * 2"          # primary full report, Tue 01:08 UTC (PRIMARY_CRON below)
+    - cron: "0 6,16 * * 2"       # Tuesday catch-up
+    - cron: "0 5,15,21 * * 3"    # Wednesday catch-up
+    - cron: "30 12 * * 0,4-6"    # Thursday-Sunday catch-up
   workflow_dispatch:
 
 permissions:
   contents: write
   issues: write
+  # The guard lists this repo's spry-weekly-summary artifacts.
+  actions: read
 
 # Shares the single main-writer group: see query-evidence-refresh.yml.
 concurrency:
@@ -41,61 +52,55 @@ env:
   NODE_OPTIONS: --max-old-space-size=3072
 
 jobs:
-  report:
+  decide:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     outputs:
-      backfill: ${{ steps.guard.outputs.backfill }}
+      mode: ${{ steps.guard.outputs.mode }}
       week: ${{ steps.guard.outputs.week }}
     steps:
-      - name: Choose full report or summary backfill
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: scripts/search_console/weekly_summary_guard.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Choose full report, summary backfill or nothing
         id: guard
         env:
+          EVENT: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
+          PRIMARY_CRON: "8 1 * * 2"
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          week=$(date -u +%G-W%V)
-          run=true
-          backfill=false
-          if [ "$SCHEDULE" = "0 5,17,20,23 * * 3" ] || [ "$SCHEDULE" = "30 12 * * 0,4-6" ]; then
-            if gh api "repos/$REPO/contents/reports/search_outcomes/$week.json?ref=main" --silent 2>/dev/null; then
-              run=false
-              if [ "$SCHEDULE" = "0 5,17,20,23 * * 3" ]; then backfill=true; fi
-              echo "catch-up: $week report already on main (backfill=$backfill)"
-            else
-              echo "catch-up: $week report missing on main; running"
-            fi
-          fi
-          {
-            echo "run=$run"
-            echo "backfill=$backfill"
-            echo "week=$week"
-          } >> "$GITHUB_OUTPUT"
-          echo "schedule='${SCHEDULE:-dispatch}' week=$week run=$run backfill=$backfill"
+        run: node scripts/search_console/weekly_summary_guard.mjs
+
+  report:
+    needs: decide
+    if: needs.decide.outputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
       - uses: actions/checkout@v7
-        if: steps.guard.outputs.run == 'true'
         with:
           # validate:release resolves historic page bytes with git show; see
           # query-class-occupancy-probe.yml.
           fetch-depth: 0
       - uses: actions/setup-python@v5
-        if: steps.guard.outputs.run == 'true'
         with:
           python-version: "3.12"
       - uses: actions/setup-node@v7
-        if: steps.guard.outputs.run == 'true'
         with:
           node-version: "24"
       - name: Install
-        if: steps.guard.outputs.run == 'true'
         run: |
           python3 -m pip install --disable-pip-version-check google-api-python-client google-auth >/dev/null
           npm ci --ignore-scripts
       - name: Build the weekly report and sync RED issues
         id: report
-        if: steps.guard.outputs.run == 'true'
         env:
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -107,14 +112,12 @@ jobs:
       - name: Free query discovery from measured seeds
         # Autocomplete / PAA probe / Reddit, never a paid API or a model call; a blocked
         # source is recorded as unavailable. Budget keeps the job inside its timeout.
-        if: steps.guard.outputs.run == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WEEK: ${{ steps.report.outputs.week }}
           DISCOVERY_BUDGET_SECONDS: "1500"
         run: python3 scripts/search_console/free_discovery.py "reports/search_outcomes/$WEEK.json" data/discovery
       - uses: actions/upload-artifact@v7
-        if: steps.guard.outputs.run == 'true'
         with:
           name: search-outcomes-${{ steps.report.outputs.week }}-${{ github.run_id }}
           path: |
@@ -122,7 +125,6 @@ jobs:
             data/discovery/${{ steps.report.outputs.week }}/
           retention-days: 90
       - name: Hand the week to Boss OS (the Spry Labs weekly email)
-        if: steps.guard.outputs.run == 'true'
         env:
           WEEK: ${{ steps.report.outputs.week }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -130,7 +132,6 @@ jobs:
           node scripts/search_console/spry_weekly_summary.mjs --self-check
           node scripts/search_console/spry_weekly_summary.mjs "reports/search_outcomes/$WEEK.json" "$RUNNER_TEMP/spry-weekly-summary.json"
       - uses: actions/upload-artifact@v7
-        if: steps.guard.outputs.run == 'true'
         with:
           name: spry-weekly-summary
           path: ${{ runner.temp }}/spry-weekly-summary.json
@@ -141,7 +142,6 @@ jobs:
         # directory is the deliberate exception, so it is added with -f.
         # Same fetch + rebase + retry shape as every other push-to-main lane,
         # and the tree is re-validated after every rebase before it is pushed.
-        if: steps.guard.outputs.run == 'true'
         env:
           WEEK: ${{ steps.report.outputs.week }}
         run: |
@@ -181,8 +181,8 @@ jobs:
 
 
   summary_backfill:
-    needs: report
-    if: needs.report.outputs.backfill == 'true'
+    needs: decide
+    if: needs.decide.outputs.mode == 'backfill'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -197,7 +197,7 @@ jobs:
           node-version: "24"
       - name: Rebuild the Boss OS summary from main
         env:
-          WEEK: ${{ needs.report.outputs.week }}
+          WEEK: ${{ needs.decide.outputs.week }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
