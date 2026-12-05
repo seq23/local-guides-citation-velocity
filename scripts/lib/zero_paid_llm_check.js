@@ -28,7 +28,7 @@ const SELF = 'scripts/lib/zero_paid_llm_check.js';
 const POLICY_DOC = 'docs/cost/zero-paid-llm.md';
 const HOUSE_RULES = 'CLAUDE.md';
 // Text that means "this line reaches a model provider".
-// The shared search-loop engine's reusable workflow, pinned exactly: a release tag (v1.18.0) or a
+// The shared search-loop engine's reusable workflow, pinned exactly: a release tag (v1.22.0) or a
 // full commit sha, never the floating major tag (@v1 moves under the site unseen; 5 Dec 2026).
 const ENGINE_CALL = /^\s*uses:\s*seq23\/search-loop\/\.github\/workflows\/search-loop\.yml@(v\d+\.\d+\.\d+|[a-f0-9]{40})\s*$/m;
 const MODEL_REACH = /openrouter\.ai|OPENROUTER_API_KEY|chat\/completions|api\.openai\.com|anthropic\.com|ANTHROPIC_API_KEY|OPENAI_API_KEY|generativelanguage\.googleapis|GEMINI_API_KEY|GOOGLE_GEMINI_API_KEY|perplexity\.ai|PERPLEXITY_API_KEY|SERPAPI_API_KEY|serpapi\.com|semrush|ahrefs|APIFY_TOKEN|api\.apify/i;
@@ -186,8 +186,8 @@ function selfTest(root, reg) {
     ['scheduled workflow calls a model directly', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    steps:\n      - env:\n          OPENROUTER_API_KEY: x\n        run: curl https://openrouter.ai/api/v1/chat/completions\n" }],
     ['scheduled workflow calls an unpinned or foreign reusable workflow with the key', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    uses: someone/search-loop/.github/workflows/search-loop.yml@main\n    secrets:\n      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}\n" }],
     ['search-loop caller on the floating major tag', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1\n    secrets:\n      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}\n" }],
-    ['search-loop caller passes a literal model key instead of a secret', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1.18.0\n    secrets:\n      GEMINI_API_KEY: AIzaLiteralKey\n" }],
-    ['search-loop caller also calls a model itself', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1.18.0\n    with:\n      setup_command: curl https://openrouter.ai/api/v1/chat/completions\n    secrets:\n      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}\n" }],
+    ['search-loop caller passes a literal model key instead of a secret', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1.22.0\n    secrets:\n      GEMINI_API_KEY: AIzaLiteralKey\n" }],
+    ['search-loop caller also calls a model itself', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1.22.0\n    with:\n      setup_command: curl https://openrouter.ai/api/v1/chat/completions\n    secrets:\n      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}\n" }],
     ['scheduled workflow runs a probe', { '.github/workflows/zz_fixture.yml': `on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    steps:\n      - run: node ${reg.probe_scripts[0]}\n` }],
     ['a model list comes back in the routing config', { [ROUTING]: JSON.stringify({ ...cfg, models: [{ id: 'openai/gpt-4o-mini', pricing: { prompt: '0.00000015', completion: '0.0000006' } }] }) }],
     ['max_cost_usd above zero', { [ROUTING]: JSON.stringify({ ...cfg, policy: { ...cfg.policy, max_cost_usd: 1 } }) }],
