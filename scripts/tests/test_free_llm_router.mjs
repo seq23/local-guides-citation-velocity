@@ -12,6 +12,7 @@
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resetFreeReader } from 'search-loop/free-reader';
 import {
@@ -98,6 +99,16 @@ await t('a pricing check that cannot be read is FAIL, never free', async () => {
 await t('--ping asks a marked TEST prompt with a realistic budget (max_tokens 5 is always empty on a reasoning model)', () => {
   assert.ok(PING.max_tokens >= 100, `--ping max_tokens is ${PING.max_tokens}`);
   assert.match(PING.messages[0].content, /^TEST /);
+});
+
+await t('CLI offline: --ping is a NAMED STOP line and exit 0 (the lane keeps running), --check exits 1; no model is called', () => {
+  const offline = 'data:text/javascript,globalThis.fetch=async()=>{throw new Error("offline")}';
+  const run = (flag) => spawnSync(process.execPath, ['--import', offline, 'scripts/lib/free_llm_router.mjs', flag], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, OPENROUTER_API_KEY: 'k' } });
+  const ping = run('--ping');
+  assert.equal(ping.status, 0, ping.stderr); assert.match(ping.stdout, /^NAMED STOP FREE_MODEL_CHECK: .*no model was called$/m);
+  assert.doesNotMatch(ping.stdout, /FREE MODEL ANSWERED/);
+  const check = run('--check');
+  assert.equal(check.status, 1); assert.match(check.stderr, /::error::NAMED STOP FREE_MODEL_CHECK/);
 });
 
 // ---------------------------------------------------- the probes' panel (chatOnce)

@@ -26,7 +26,9 @@
  * CLI:
  *   node scripts/lib/free_llm_router.mjs --receipt   policy receipt, no network
  *   node scripts/lib/free_llm_router.mjs --check     keyless: the plan reads and kind 4's OpenRouter models are still $0
- *   node scripts/lib/free_llm_router.mjs --ping      --check, key identity (label/limit/usage, never the key) + one marked TEST read
+ *   node scripts/lib/free_llm_router.mjs --ping      key identity (label/limit/usage, never the key), the check, then one marked TEST read;
+ *                                                    every stop (check failed, no key, no free model) is a NAMED STOP line, exit 0;
+ *                                                    only a reported cost or an off-plan model exits 1
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -258,8 +260,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const plan = await checkPlan();
   for (const n of plan.notes) console.log(`note: ${n}`);
   if (plan.state !== 'OK') {
-    console.log(`LLM ROUTER RECEIPT ${JSON.stringify(receipt(cfg, { check: plan }))}`);
-    console.error(`::error::NAMED STOP FREE_MODEL_CHECK: ${plan.problems.join('; ')}`);
+    // --check fails red. --ping is a receipt step inside scheduled lanes that must
+    // keep running: it refuses the read (no model is called) and stays a NAMED STOP
+    // line, as a missing key always was.
+    const line = `NAMED STOP FREE_MODEL_CHECK: ${plan.problems.join('; ')}; no model was called`;
+    console.log(`LLM ROUTER RECEIPT ${JSON.stringify(receipt(cfg, { check: plan, key, outcome: line }))}`);
+    if (argv.includes('--ping')) { console.log(line); console.log(`::warning::${line}`); process.exit(0); }
+    console.error(`::error::${line}`);
     process.exit(1);
   }
   if (!argv.includes('--ping')) { console.log(`LLM ROUTER RECEIPT ${JSON.stringify(receipt(cfg, { check: plan }))}`); console.log(`model plan kind ${PLAN_KIND} reads; its OpenRouter models are $0`); process.exit(0); }
@@ -269,8 +276,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.error(`::error::${err.message}`);
     process.exit(1);
   }
-  // A missing or refused key stays a NAMED STOP line and the weekly lane stays green
-  // (as before); a reported cost or an unreadable plan above fails it.
+  // A missing or refused key stays a NAMED STOP line and the lane stays green (as
+  // before); only a reported cost or an off-plan model (thrown above) fails it.
   const outcome = r.ok ? `FREE MODEL ANSWERED: ${r.lane} ${r.model} (cost $0)` : `NAMED STOP ${r.stop}: ${r.reason}`;
   console.log(`LLM ROUTER RECEIPT ${JSON.stringify(receipt(cfg, { check: plan, key, outcome, attempts: r.attempts }))}`);
   console.log(outcome);
