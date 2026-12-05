@@ -1,6 +1,6 @@
 name: Search Loop
 
-# The shared search growth engine (seq23/search-loop, pinned exactly @v1.18.0: the shared model plan picks the free model), owner ruling 1 Nov 2026
+# The shared search growth engine (seq23/search-loop, pinned exactly @v1.22.0: the shared model plan picks the free model), owner ruling 1 Nov 2026
 # ("we just want to dominate aeo geo SEO and move fast"): find easy searches weekly,
 # publish one gated short answer per search daily under /questions/ on
 # theindustryguides.com, check every page at 2/4/8 weeks, strengthen / undo / merge,
@@ -66,9 +66,9 @@ jobs:
     # would publish nothing even if it ran, and the engine only publishes from the
     # default branch. A deliberate `workflow_dispatch` with stage=auto is the escape
     # hatch for whoever lifts the rescue; the schedule never takes it.
-    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1.18.0
+    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1.22.0
     with:
-      engine_ref: v1.18.0
+      engine_ref: v1.22.0
       stage: ${{ github.event_name == 'pull_request' && 'validate' || inputs.stage || 'check' }}
       setup_command: npm ci --ignore-scripts && node scripts/search_loop/seed_topics.js
       node_options: --max-old-space-size=3072
