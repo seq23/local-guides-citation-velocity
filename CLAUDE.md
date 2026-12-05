@@ -19,9 +19,12 @@ Read `~/Brains/spry.md` before any work (business facts, priorities, voice, sett
 Owner policy, 11 October 2026: **nothing paid.** No model call, probe, search API
 or enrichment in this repo may cost money.
 
-- Every model call goes through `scripts/lib/free_llm_router.mjs`, on the $0
-  models listed in `config/llm_routing.json` (`policy.max_cost_usd: 0`,
-  `paid_fallback: false`, `web_plugin_allowed: false`).
+- Every model call goes through `scripts/lib/free_llm_router.mjs`. Which models
+  run is the model plan (boss-os `src/shared/models/chains.json`), read by the
+  shared reader `search-loop/free-reader`, kind 4, $0 lanes only.
+  `config/llm_routing.json` holds the policy (`policy.max_cost_usd: 0`,
+  `paid_fallback: false`, `web_plugin_allowed: false`) and no model list: the
+  router refuses to load if one comes back.
 - The paid probes are off every schedule. They are dispatch-only, behind a
   `confirm_paid` boolean input that defaults to false; without it the workflow
   prints a NAMED STOP and nothing runs.
