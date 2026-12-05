@@ -1,0 +1,13 @@
+{
+  "allow": [
+    { "glob": "config/llm_routing.json", "group": "R", "reason": "the $0 routing policy the free router reads; its models come from the plan" },
+    { "glob": "scripts/lib/free_llm_router.mjs", "group": "R", "reason": "thin reader over search-loop/free-reader: kind 4 lanes from chains.json" },
+    { "glob": "scripts/lib/zero_paid_llm_check.js", "group": "D", "reason": "the zero-paid guard: its patterns name provider endpoints" },
+    { "glob": "scripts/tests/test_free_llm_router.mjs", "group": "D", "reason": "router tests with stub plans and fake model ids" },
+    { "glob": "scripts/queries/probe_query_class_occupancy.mjs", "group": "C", "reason": "query class occupancy probe: the answer engine is what is measured" },
+    { "glob": "data/**/*.json", "group": "D", "reason": "recorded observations, ledgers and agent runs: data naming engines, not a caller" },
+    { "glob": "artifacts/**/*.json", "group": "D", "reason": "validation artifacts written by the release gate: data, not a caller" },
+    { "glob": "releases/**/*.json", "group": "D", "reason": "release query clusters: recorded data naming engines, not a caller" },
+    { "glob": "content/_shared/content_state.json", "group": "D", "reason": "content state ledger: recorded data naming engines, not a caller" }
+  ]
+}
