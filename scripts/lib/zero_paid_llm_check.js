@@ -10,8 +10,8 @@
  *       and no script outside the router and the registered probes calls a model
  *       endpoint at all, and every registered probe goes through the router;
  *   (b) config/llm_routing.json: max_cost_usd 0, no paid fallback, no web plugin,
- *       every model $0 on every pricing field; snapshot older than its max age is
- *       a WARNING (refresh with --refresh), never a blocker;
+ *       and no model list of its own (models come from the model plan, boss-os
+ *       chains.json, through search-loop/free-reader);
  *   (c) probe workflows: no schedule: trigger, a workflow_dispatch boolean input
  *       confirm_paid defaulting false, and a guard step that refuses otherwise;
  *   (d) the rule is written where the next agent finds it: docs/cost/zero-paid-llm.md
@@ -58,10 +58,10 @@ const onBlock = (yml) => {
 };
 const isScheduled = (yml) => /^\s+schedule:/m.test(onBlock(yml));
 
-function check(io, { reg, now = Date.now() } = {}) {
+function check(io, { reg } = {}) {
   const failures = [];
   const warnings = [];
-  const stats = { scheduled_workflows: 0, probe_workflows: 0, scripts_scanned: 0, models: 0 };
+  const stats = { scheduled_workflows: 0, probe_workflows: 0, scripts_scanned: 0, models: 'model plan kind 4' };
 
   // ---------------------------------------------------------------- (b) config
   let cfg = null;
@@ -75,19 +75,9 @@ function check(io, { reg, now = Date.now() } = {}) {
     if (p.paid_fallback !== false) failures.push(`${ROUTING} policy.paid_fallback must be false`);
     if (p.web_plugin_allowed !== false) failures.push(`${ROUTING} policy.web_plugin_allowed must be false`);
     if (p.probes_scheduled !== false) failures.push(`${ROUTING} policy.probes_scheduled must be false`);
-    const models = Array.isArray(cfg.models) ? cfg.models : [];
-    stats.models = models.length;
-    if (models.length < 3) failures.push(`${ROUTING} lists ${models.length} model(s); keep an ordered fallback of 3-4 $0 models`);
-    for (const m of models) {
-      const pr = m.pricing || {};
-      if (pr.prompt !== '0' || pr.completion !== '0') failures.push(`${ROUTING} model ${m.id} is not $0 (prompt ${pr.prompt}, completion ${pr.completion})`);
-      for (const [k, v] of Object.entries(pr)) if (Number(v) !== 0) failures.push(`${ROUTING} model ${m.id} pricing.${k}=${v} is not 0`);
-      if (/:online$/.test(m.id || '')) failures.push(`${ROUTING} model ${m.id} uses the billed :online suffix`);
-    }
-    const snap = Date.parse(cfg.snapshot_date || '');
-    const maxAge = Number(p.snapshot_max_age_days || 30);
-    if (!Number.isFinite(snap)) failures.push(`${ROUTING} snapshot_date is not a date`);
-    else if ((now - snap) / 86400000 > maxAge) warnings.push(`${ROUTING} pricing snapshot is ${Math.floor((now - snap) / 86400000)} days old (max ${maxAge}); run node ${ROUTER} --refresh`);
+    // The model plan (boss-os chains.json) is the only model list: a list here would be a
+    // second source of truth beside it, so it is refused, never checked and kept.
+    if ('models' in cfg) failures.push(`${ROUTING} lists models: the model plan (boss-os chains.json) is the only model list; remove "models"`);
   }
 
   // ------------------------------------------------- (a) scheduled workflows
@@ -197,7 +187,7 @@ function selfTest(root, reg) {
     ['search-loop caller passes a literal model key instead of a secret', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1\n    secrets:\n      GEMINI_API_KEY: AIzaLiteralKey\n" }],
     ['search-loop caller also calls a model itself', { '.github/workflows/zz_fixture.yml': "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    uses: seq23/search-loop/.github/workflows/search-loop.yml@v1\n    with:\n      setup_command: curl https://openrouter.ai/api/v1/chat/completions\n    secrets:\n      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}\n" }],
     ['scheduled workflow runs a probe', { '.github/workflows/zz_fixture.yml': `on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  a:\n    steps:\n      - run: node ${reg.probe_scripts[0]}\n` }],
-    ['paid model in the routing config', { [ROUTING]: JSON.stringify({ ...cfg, models: [...cfg.models, { id: 'openai/gpt-4o-mini', pricing: { prompt: '0.00000015', completion: '0.0000006' } }] }) }],
+    ['a model list comes back in the routing config', { [ROUTING]: JSON.stringify({ ...cfg, models: [{ id: 'openai/gpt-4o-mini', pricing: { prompt: '0.00000015', completion: '0.0000006' } }] }) }],
     ['max_cost_usd above zero', { [ROUTING]: JSON.stringify({ ...cfg, policy: { ...cfg.policy, max_cost_usd: 1 } }) }],
     ['probe workflow regains a schedule', { [pw]: base.read(pw).replace(/^on:\s*\n/m, "on:\n  schedule:\n    - cron: '0 0 * * *'\n") }],
     ['probe workflow loses confirm_paid', { [pw]: base.read(pw).replace(/confirm_paid/g, 'confirm_x') }],
@@ -208,9 +198,7 @@ function selfTest(root, reg) {
   ];
   const missed = [];
   for (const [name, ov] of cases) if (!check(mk(ov), { reg }).failures.length) missed.push(name);
-  const stale = check(mk({ [ROUTING]: JSON.stringify({ ...cfg, snapshot_date: '2020-01-01' }) }), { reg });
-  if (stale.failures.length || !stale.warnings.length) missed.push('stale snapshot must warn, not fail');
-  return { cases: cases.length + 1, missed };
+  return { cases: cases.length, missed };
 }
 
 module.exports = { check, selfTest, repoIo, ROUTER, ROUTING, POLICY_DOC, HOUSE_RULES };
