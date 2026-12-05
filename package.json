@@ -106,7 +106,7 @@
     "release:batch150": "node scripts/release_batch.js 150",
     "release:batch20": "node scripts/release_batch.js 20",
     "release:batch50": "node scripts/release_batch.js 50",
-    "release:ci-validate": "RELEASE_EXECUTION_ENV=container node scripts/release/prepush_router.js",
+    "release:ci-validate": "RELEASE_EXECUTION_ENV=container node scripts/release/prepush_router.js && node node_modules/search-loop/bin/model-call-check.mjs",
     "release:complete-traffic-qualified-spine": "npm run release:controlled-citation-intelligence",
     "release:content-finalize": "node scripts/release/finalize_content_release.js",
     "release:content:intelligence": "node scripts/citation_intelligence/apply_release_plan.js",
@@ -230,6 +230,6 @@
     "playwright": "1.61.1"
   },
   "dependencies": {
-    "search-loop": "github:seq23/search-loop#v1.18.0"
+    "search-loop": "github:seq23/search-loop#v1.19.1"
   }
 }
