@@ -8,4 +8,8 @@ on:
   workflow_dispatch:
 jobs:
   ship-ready-baseline:
+    # Least privilege: the called workflow (seq-bin @v1) only checks out and
+    # uploads an artifact, and itself declares contents: read.
+    permissions:
+      contents: read
     uses: seq23/seq-bin/.github/workflows/ship-ready-baseline.yml@v1
