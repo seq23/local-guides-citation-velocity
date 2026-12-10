@@ -4,6 +4,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { removeElements, stripTags } = require('./lib/html_text');
 const { guardedWriteUtf8 } = require('./lib/canonical_data_guard');
 // recommendation_summary is the most-requested block in the agent corpus (913 of
 // 913). Seating it here, in the per-page contract pass, is what makes it survive
@@ -89,10 +90,7 @@ function exists(p){ try{ fs.accessSync(p); return true; } catch { return false; 
 
 
 function generatedWordCount(html){
-  return String(html || '')
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+  return stripTags(removeElements(html, ['script', 'style'], ' '), ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .split(/\s+/)
@@ -1406,10 +1404,7 @@ function validationHasAnyCanon(html){
 }
 
 function validationFirstNWords(s, n){
-  const cleaned = String(s || '')
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,' ')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi,' ')
-    .replace(/<[^>]+>/g,' ')
+  const cleaned = stripTags(removeElements(s, ['script', 'style'], ' '), ' ')
     .replace(/\s+/g,' ')
     .trim();
   return cleaned.split(' ').slice(0,n).join(' ');

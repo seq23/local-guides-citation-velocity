@@ -1,5 +1,7 @@
 'use strict';
 
+const { decodeEntities, stripTags } = require('./html_text');
+
 /**
  * Search-result snippet floors: the <title> and meta description a crawler shows.
  *
@@ -44,11 +46,6 @@ function clean(value) {
   return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
 }
 
-function decodeEntities(value) {
-  return String(value || '')
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'")
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
-}
 
 function sentenceStart(value) {
   const s = clean(value);
@@ -136,7 +133,7 @@ function factsFromBody(bodyHtml) {
   const re = /<button\b[^>]*class=\\?["']acc-btn\\?["'][^>]*>\s*<div>([\s\S]*?)<\/div>/gi;
   let m;
   while ((m = re.exec(String(bodyHtml || '')))) {
-    const text = clean(decodeEntities(m[1].replace(/<[^>]+>/g, ' ')));
+    const text = clean(decodeEntities(stripTags(m[1], ' ')));
     const key = text.toLowerCase();
     if (!text || GENERIC_FACT.test(text) || seen.has(key)) continue;
     seen.add(key);

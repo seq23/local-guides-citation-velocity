@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('fs');
+const { removeElements, stripTags } = require('../lib/html_text');
 const path = require('path');
 const crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '../..');
@@ -33,7 +34,7 @@ function candidateStatusFromDiagnosis(d){if(!d||d.material_state!=='DEFECT')retu
 function verifyCitationEvent(e){const required=['provider','observed_at','query_or_prompt','surfaced_url','cited_url','evidence_ref'];return required.every(k=>typeof e?.[k]==='string'&&e[k].trim());}
 function verifyExternalObservation(e){return Boolean(e&&typeof e.provider==='string'&&e.provider&&typeof e.observed_at==='string'&&e.observed_at&&typeof e.query==='string'&&e.query&&typeof e.owner_route==='string'&&e.owner_route&&typeof e.evidence_ref==='string'&&e.evidence_ref);}
 function addDays(dateStr, days){const d=new Date(`${dateStr.slice(0,10)}T00:00:00.000Z`);d.setUTCDate(d.getUTCDate()+Number(days));return d.toISOString().slice(0,10);}
-function textFromHtml(html){return String(html||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&[a-z#0-9]+;/gi,' ').replace(/\s+/g,' ').trim();}
+function textFromHtml(html){return stripTags(removeElements(html,['script','style'],' '),' ').replace(/&[a-z#0-9]+;/gi,' ').replace(/\s+/g,' ').trim();}
 function safeJsonPatch({source_file, route, patch}){
   if(isProtected(source_file))throw new Error(`PROTECTED_PATH:${source_file}`);
   if(!isAllowedSource(source_file))throw new Error(`SOURCE_NOT_ALLOWED:${source_file}`);

@@ -93,7 +93,7 @@ function checkBrandSeparation({ root, distDir, functionsDir }) {
     return out;
   };
   const sendingFiles = [...walkSrc(path.join(root, 'scripts')), ...walkSrc(fnDir)]
-    .filter((fp) => path.resolve(fp) !== path.resolve(__filename) && fs.readFileSync(fp, 'utf8').includes('api.resend.com'));
+    .filter((fp) => path.resolve(fp) !== path.resolve(__filename) && /https:\/\/api\.resend\.com\//.test(fs.readFileSync(fp, 'utf8')));
   const workflowFiles = walk(path.join(root, '.github', 'workflows'), (n) => /\.ya?ml$/.test(n));
   if (!sendingFiles.length) failures.push('scanned zero sending files (no scripts/ or functions/ file calls api.resend.com)');
   if (!workflowFiles.length) failures.push('scanned zero workflow files in .github/workflows/');

@@ -1,5 +1,10 @@
 'use strict';
 
+const { removeMatchingElements } = require('./html_text');
+
+// Script tags an earlier build installed: the query cluster and the query mirror.
+const FANOUT_SCRIPT_CLASS = /\bclass=(["'])[^"']*\b(?:fanout-query-cluster|query-mirror)\b[^"']*\1/i;
+
 function htmlEscape(s){
   return String(s ?? '')
     .replaceAll('&','&amp;')
@@ -312,15 +317,7 @@ function injectFanoutIntoHtml(html, data){
   const fanoutBlockPattern =
     /\n?[ \t]*<section\b[^>]*class=(["'])[^"']*\bfanout-block\b[^"']*\1[^>]*>[\s\S]*?<\/section>[ \t]*\n?/gi;
 
-  let cleaned = String(html)
-    .replace(
-      /<script\b[^>]*class=(["'])[^"']*\bfanout-query-cluster\b[^"']*\1[^>]*>[\s\S]*?<\/script>/gi,
-      ''
-    )
-    .replace(
-      /<script\b[^>]*class=(["'])[^"']*\bquery-mirror\b[^"']*\1[^>]*>[\s\S]*?<\/script>/gi,
-      ''
-    );
+  let cleaned = removeMatchingElements(html, 'script', FANOUT_SCRIPT_CLASS, '');
 
   // The homepage carries no visible query grid (owner-approved layout, 14 Oct
   // 2026): its fanout data still goes to the manifest and release clusters.

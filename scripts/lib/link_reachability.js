@@ -27,6 +27,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { hostIs } = require('./html_text');
 
 const ROOT = path.resolve(__dirname, '../..');
 const SITEMAP_DIR = 'sitemaps';
@@ -157,7 +158,7 @@ function buildLinkGraph(root = ROOT) {
       if (/rel=["'][^"']*nofollow/i.test(attributes)) continue;
       const href = match[2].trim();
       if (/^(mailto:|tel:|javascript:|#)/i.test(href)) continue;
-      if (/^https?:\/\//i.test(href) && !href.includes(HOST)) continue;
+      if (/^https?:\/\//i.test(href) && !hostIs(href, HOST)) continue;
       const target = resolve(href);
       if (target && target !== route) targets.add(target);
     }

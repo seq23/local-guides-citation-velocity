@@ -21,6 +21,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { decodeEntities, escapeAttr, escapeText, stripTags } = require('./lib/html_text');
 
 const argv = process.argv.slice(2);
 const APPLY = argv.includes('--apply');
@@ -34,10 +35,8 @@ const dirs = argv.filter((a, i) => !a.startsWith('--') && (rootIdx < 0 || i !== 
 const SKIP_DIR = /(^|\/)(node_modules|\.git|dist|\.pages-output|artifacts|coverage|_site|build|data|reports|content|\.build-cache)(\/|$)/;
 const MARK = 'data-content-block="recommendation_summary"';
 
-const strip = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ')
-  .replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const strip = (h) => decodeEntities(stripTags(h, ' '), { rsquo: "'" }).replace(/\s+/g, ' ').trim();
+const esc = escapeText;
 
 // One sentence, kept whole. Truncating mid-sentence produces exactly the kind of
 // fragment that reads as broken when an answer engine quotes it.
@@ -201,7 +200,7 @@ function buildBlock(html, cls) {
   if (best) points.push(`<li><strong>Best for:</strong> ${esc(best)}</li>`);
   if (not) points.push(`<li><strong>Not for:</strong> ${esc(not)}</li>`);
   if (cta) {
-    const relAttr = cta.rel ? ` rel="${esc(cta.rel)}"` : '';
+    const relAttr = cta.rel ? ` rel="${escapeAttr(cta.rel)}"` : '';
     points.push(`<li><strong>Next step:</strong> <a href="${cta.href}"${relAttr}>${esc(cta.label)}</a></li>`);
   }
   // Where a repo identifies its blocks with its own attribute, carry that too, so

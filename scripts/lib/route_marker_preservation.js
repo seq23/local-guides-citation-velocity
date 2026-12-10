@@ -28,6 +28,7 @@
  */
 
 const fs = require('fs');
+const { decodeEntities } = require('./html_text');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -39,7 +40,7 @@ function readJson(rel, fallback) {
 
 /** The same decoding the truthfulness validator uses, so both agree on "present". */
 function decode(html) {
-  return String(html).replace(/&#8212;/g, '—').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  return decodeEntities(html);
 }
 
 function shows(html, decoded, marker) {

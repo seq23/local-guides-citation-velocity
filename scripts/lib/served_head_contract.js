@@ -1,4 +1,6 @@
 'use strict';
+
+const { decodeEntities: decodeOnce } = require('./html_text');
 /**
  * The head and disclosure contract for the bytes the edge actually serves.
  *
@@ -48,10 +50,7 @@ const FOOTER_GUIDES_HTML = `          <div class="footer-title">Our Guides</div>
           ${OWNERSHIP_HTML}`;
 
 function decodeEntities(value) {
-  return String(value || '')
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'")
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ').trim();
+  return decodeOnce(value).replace(/\s+/g, ' ').trim();
 }
 function escAttr(s) {
   return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

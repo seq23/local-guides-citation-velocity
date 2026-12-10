@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { escapeAttr, escapeText } = require('./lib/html_text');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -10,12 +11,9 @@ function readJson(rel) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 }
 
-function esc(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
+// Text nodes use esc, quoted attribute values use attr (it also escapes quotes).
+const esc = (s) => escapeText(s || '');
+const attr = (s) => escapeAttr(s || '');
 
 function titleize(s) {
   return String(s || '')
@@ -36,7 +34,7 @@ function pageShell(title, description, body) {
 <head>
   <meta charset="utf-8">
   <title>${esc(title)}</title>
-  <meta name="description" content="${esc(description)}">
+  <meta name="description" content="${attr(description)}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="/assets/site.css">
 </head>

@@ -1,10 +1,13 @@
 'use strict';
 
+const { removeComments, removeElements, removeMatchingElements } = require('./html_text');
+
+const CLARITY_TAG = /\bdata-clarity-loader\b|clarity-loader\.js|clarity\.ms\/tag\//i;
+
 // Session recording belongs at the step where a visitor submits or buys.
 // Ignore inert markup so an example form in a comment cannot enable recording.
 function conversionPage(html) {
-  const markup = String(html).replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const markup = removeElements(removeComments(html, ''), ['script', 'style', 'template'], '');
   if (/<form\b[^>]*>/i.test(markup)) return true;
   for (const m of markup.matchAll(/<a\b[^>]*\s+href\s*=\s*(["'])([\s\S]*?)\1/gi)) {
     let url;
@@ -18,7 +21,7 @@ function conversionPage(html) {
 
 function installClarity(html, snippet) {
   // Remove tags installed on earlier builds as well as the legacy inline tag.
-  const cleaned = html.replace(/<script\b(?=[^>]*(?:\bdata-clarity-loader\b|(?:clarity-loader\.js|clarity\.ms\/tag\/)))[^>]*>[\s\S]*?<\/script>/gi, '');
+  const cleaned = removeMatchingElements(html, 'script', CLARITY_TAG, '');
   if (!conversionPage(cleaned)) return cleaned;
   return cleaned.replace(/<\/head>/i, () => `${snippet}</head>`);
 }

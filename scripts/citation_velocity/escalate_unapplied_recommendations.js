@@ -4,13 +4,14 @@
 // the issue is rewritten each release and closed by the release that finally lands them.
 const { execFileSync } = require('child_process');
 const { escalated, ESCALATE_AFTER, LEDGER_REL } = require('../lib/recommendation_retry_ledger');
+const { escapeTableCell } = require('../lib/html_text');
 
 const LABEL = 'unapplied-recommendation';
 const TITLE_PREFIX = 'Recommendation not landing: ';
 const repo = process.env.GITHUB_REPOSITORY || 'seq23/local-guides-citation-velocity';
 
 function gh(args) { return execFileSync('gh', [...args, '-R', repo], { encoding: 'utf8' }); }
-const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').slice(0, 160);
+const cell = (s) => escapeTableCell(String(s || '').replace(/\s+/g, ' ').slice(0, 160));
 
 const byPage = new Map();
 for (const e of escalated()) {

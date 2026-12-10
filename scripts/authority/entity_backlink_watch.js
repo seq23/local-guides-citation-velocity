@@ -7,7 +7,7 @@
  * For every sameAs URL and every pending profile in entity.json it fetches the
  * page under a browser user agent and classifies it:
  *   live        2xx after redirects, and the page names theindustryguides.com
- *   no_link_back 2xx, but the page never names our host
+ *   no_link_back 2xx, but no web address on the page is on our host
  *   unverifiable a JS-rendered platform (Instagram, Gumroad, Google Maps, TikTok):
  *               a named state, never a pass
  *   dead        404 / 410 / DNS failure
@@ -26,6 +26,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { hostIs, hostOf } = require('../lib/html_text');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ENTITY = path.join(ROOT, 'entity.json');
 const REG = path.join(ROOT, 'data', 'authority', 'verified_same_as_registry.json');
@@ -33,7 +34,13 @@ const HOST = 'theindustryguides.com';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const JS_RENDERED = [/(^|\.)instagram\.com$/, /(^|\.)gumroad\.com$/, /(^|\.)tiktok\.com$/, /^maps\.app\.goo\.gl$/, /^(www\.)?google\.[a-z.]+$/];
 
-const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
+// A profile links back when any web address in it (an href, or a URL in its
+// embedded JSON, where "/" is often written "\/") is on our host. A bare
+// substring test also passed "evil.com/?ref=theindustryguides.com".
+function linksBack(body, host = HOST) {
+  const text = String(body || '').replace(/\\\//g, '/');
+  return (text.match(/https?:\/\/[^\s"'<>()\\]+/gi) || []).some((u) => hostIs(u, host));
+}
 const isJsRendered = (u) => JS_RENDERED.some((re) => re.test(hostOf(u))) && (!/google\./.test(hostOf(u)) || /\/maps/.test(u));
 
 async function probe(url, timeoutMs = 20000) {
@@ -43,7 +50,7 @@ async function probe(url, timeoutMs = 20000) {
   try {
     const res = await fetch(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,*/*' } });
     const body = res.ok ? await res.text() : '';
-    if (res.ok) return { url, state: body.toLowerCase().includes(HOST) ? 'live' : 'no_link_back', http: res.status, final_url: res.url };
+    if (res.ok) return { url, state: linksBack(body) ? 'live' : 'no_link_back', http: res.status, final_url: res.url };
     if (res.status === 404 || res.status === 410) return { url, state: 'dead', http: res.status };
     return { url, state: 'blocked', http: res.status };
   } catch (e) {
@@ -134,4 +141,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { planChanges, probe, isJsRendered, HOST };
+module.exports = { planChanges, probe, isJsRendered, linksBack, HOST };

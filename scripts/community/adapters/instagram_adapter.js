@@ -1,8 +1,8 @@
 const { buildRawSignal, fetchText, slugify } = require('../signal_utils');
+const { stripTags } = require('../../lib/html_text');
 
 function clean(value) {
-  return String(value || '')
-    .replace(/<[^>]+>/g, ' ')
+  return stripTags(value, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

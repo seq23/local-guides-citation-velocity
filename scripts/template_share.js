@@ -20,6 +20,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { removeElements, stripTags } = require('./lib/html_text');
 
 const ROOT = process.cwd();
 const SKIP = /(^|\/)(node_modules|\.git|dist|\.pages-output|artifacts|coverage|_site|\.build|\.validation-cache|\.build-cache)(\/|$)/;
@@ -40,8 +41,8 @@ function walk(dir, out = []) {
 function words(file) {
   let html;
   try { html = fs.readFileSync(file, 'utf8'); } catch { return []; }
-  const body = html.replace(/<(script|style|nav|footer|head|svg)\b[\s\S]*?<\/\1>/gi, '');
-  return body.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ')
+  const body = removeElements(html, ['script', 'style', 'nav', 'footer', 'head', 'svg'], '');
+  return stripTags(body, ' ').replace(/&[a-z#0-9]+;/gi, ' ')
     .toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
 }
 

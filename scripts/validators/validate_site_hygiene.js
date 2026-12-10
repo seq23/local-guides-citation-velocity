@@ -25,6 +25,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { decodeEntities, escapeRegExp, stripTags } = require('../lib/html_text');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'artifacts', 'validation', 'site-hygiene.json');
@@ -112,11 +113,11 @@ function checkDefinition(html, hp) {
   const main = String(html).match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
   if (!main) return { words: 0, errors: ['the homepage has no <main> to hold the definition'] };
   const marked = [...main[1].matchAll(/(<p\b[^>]*>)([\s\S]*?)<\/p>/gi)].filter((x) => x[1].includes(hp.definition_marker));
-  const outside = (String(html).match(new RegExp(hp.definition_marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length - marked.length;
+  const outside = (String(html).match(new RegExp(escapeRegExp(hp.definition_marker), 'g')) || []).length - marked.length;
   if (outside > 0) errors.push(`${outside} definition marker(s) outside a <p> in <main>`);
   if (!marked.length) return { words: 0, errors: [...errors, 'no definition paragraph inside <main>'] };
   if (marked.length > 1) errors.push(`${marked.length} definition paragraphs, exactly one required`);
-  const text = marked[0][2].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const text = decodeEntities(stripTags(marked[0][2], '')).replace(/\s+/g, ' ').trim();
   const words = text.split(' ').length;
   if (words < hp.definition_words[0] || words > hp.definition_words[1]) errors.push(`definition is ${words} words`);
   if (!text.startsWith(hp.definition_opens_with)) errors.push(`definition must open "${hp.definition_opens_with}"`);
@@ -187,7 +188,7 @@ else if (read(kf).trim() !== kf.replace(/\.txt$/, '')) fail('indexnow_key', `${k
     for (const f of si.files) if (!fs.existsSync(path.join(ROOT, f))) fail('search_intelligence', `${f} missing`);
     const wf = read(si.workflow);
     for (const r of si.workflow_runs) if (!wf.includes(r)) fail('search_intelligence', `${si.workflow} no longer runs ${r}`);
-    for (const c of si.workflow_commits) if (!new RegExp(`git add -- \\$file_pattern[^\\n]*${c.replace(/[./]/g, '\\$&')}`).test(wf)) fail('search_intelligence', `${si.workflow} no longer commits ${c}`);
+    for (const c of si.workflow_commits) if (!new RegExp(`git add -- \\$file_pattern[^\\n]*${escapeRegExp(c)}`).test(wf)) fail('search_intelligence', `${si.workflow} no longer commits ${c}`);
     if (Object.keys(failures).includes('search_intelligence') === false) {
       const j = (f) => JSON.parse(read(`data/search_intelligence/${f}`));
       const cov = j('index_coverage.json'); const gsc = j('gsc_search_analytics_export.json');

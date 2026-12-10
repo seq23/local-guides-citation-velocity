@@ -4,6 +4,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { escapeTableCell } = require('../lib/html_text');
 const crypto = require('crypto');
 const { routePage, routeForFamily } = require('../lib/page_family_router');
 const { cleanQueryText } = require('../lib/model_name_guard');
@@ -864,7 +865,7 @@ function main() {
     `Repair units: ${plan.repair_count}`,
     `New page units: ${plan.new_page_count}`,
     '', '| Source | Operation | Vertical | Target route | Query |', '|---|---|---|---|---|',
-    ...plan.selected_units.map((u) => `| ${u.source} | ${u.operation} | ${u.vertical} | ${u.target_route} | ${String(u.query).replace(/\|/g, '\\|')} |`)
+    ...plan.selected_units.map((u) => `| ${u.source} | ${u.operation} | ${u.vertical} | ${u.target_route} | ${escapeTableCell(u.query)} |`)
   ].join('\n') + '\n');
   writeJson('artifacts/validation/agent-run-intake.json', { schema_version: '1.2', status: 'PASS', manifests_seen: agent.manifests.length, absorbed: agent.absorbed, skipped_by_policy: agent.skipped_by_policy, quarantined_this_run: agent.quarantined, blocked_count: blockedAgent.length, invalid: [], checked_at: DATE });
   console.log(`VELOCITY INTAKE PREP PASS: ${plan.selected_count} units (${plan.agent_selected_count} agent, ${plan.social_fallback_selected_count} social fallback, ${plan.repair_count} repairs; social_fallback_policy=${plan.social_fallback_release_policy}).`);

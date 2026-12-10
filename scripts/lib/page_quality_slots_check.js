@@ -45,6 +45,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { removeComments, removeElements, stripTags } = require('./html_text');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const REGISTRY_REL = 'data/content/page_admission_registry.json';
@@ -62,11 +63,9 @@ const wordsOf = (text) => String(text).toLowerCase().match(/[a-z0-9][\w'’-]*/g
 function bodyText(html) {
   const h = String(html);
   const main = (h.match(/<main\b[\s\S]*?<\/main>/i) || [])[0] || (h.match(/<article\b[\s\S]*?<\/article>/i) || [])[0];
-  const scope = main || h.replace(/<(nav|header|footer)\b[\s\S]*?<\/\1>/gi, ' ');
-  return scope
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ').replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const scope = main || removeElements(h, ['nav', 'header', 'footer'], ' ');
+  return stripTags(removeElements(removeComments(scope, ' '), ['script', 'style', 'noscript'], ' '), ' ')
+    .replace(/\s+/g, ' ').trim();
 }
 
 /** The most-repeated 8-word window in a page's body, as { phrase, times }. */

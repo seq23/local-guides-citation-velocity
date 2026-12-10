@@ -9,6 +9,7 @@ function ensureMetaDescription(desc, title) {
 'use strict';
 
 const { renderCitationVelocityArtifacts } = require('./citation_velocity_artifacts');
+const { removeElements, stripTags: stripTagsOnly } = require('./html_text');
 const { mergeAcceptedArtifacts } = require('./accepted_artifacts');
 const { atomHowToSteps, schemaHowToSteps, atomToCitationArtifact, buildDirectAnswer, validateContentAtom } = require('./content_atom');
 const { LEDGER_PATH, applyAgentExactRepairsToInsightItem } = require('./agent_exact_repairs');
@@ -121,10 +122,7 @@ function renderQaBlock(question, answer) {
 }
 
 function stripTags(html) {
-  return String(html || '')
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+  return stripTagsOnly(removeElements(html, ['script', 'style'], ' '), ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

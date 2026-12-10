@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { hostIs } = require('../lib/html_text');
 
 const ROOT = path.resolve(__dirname, '../..');
 
@@ -82,8 +83,8 @@ for (const [, data] of byCluster.entries()) {
     const urls = obs.returned_urls || obs.sources || [];
     const rank = Number(obs.rank_estimate || obs.rank || 0);
 
-    const hasVelocity = urls.some(u => String(u).includes('theindustryguides.com'));
-    const hasCanonical = canonicalDomain && urls.some(u => String(u).includes(canonicalDomain));
+    const hasVelocity = urls.some(u => hostIs(u, 'theindustryguides.com'));
+    const hasCanonical = canonicalDomain && urls.some(u => hostIs(u, canonicalDomain));
     const hasAny = urls.length > 0;
 
     if (hasCanonical) canonical_mentions++;

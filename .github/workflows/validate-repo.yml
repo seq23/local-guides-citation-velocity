@@ -86,6 +86,9 @@ jobs:
       - name: Search rescue behaviour
         if: matrix.shard == 1
         run: node scripts/tests/test_search_rescue.js
+      - name: Shared HTML text, escape and host helpers (CodeQL sweep)
+        if: matrix.shard == 1
+        run: node --test scripts/tests/test_html_text.js
       - name: Comparison pages carry page-specific slot text (Search Readiness q1)
         if: matrix.shard == 1
         run: node scripts/tests/test_disambiguator_specifics.js

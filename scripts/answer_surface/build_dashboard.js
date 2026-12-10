@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { escapeAttr, escapeText } = require('../lib/html_text');
 
 const ROOT = path.resolve(__dirname, '../..');
 
@@ -12,12 +13,9 @@ function readJson(rel, fallback) {
   return JSON.parse(fs.readFileSync(p, 'utf8'));
 }
 
-function esc(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
+// Text nodes use esc, quoted attribute values use attr (it also escapes quotes).
+const esc = (s) => escapeText(s || '');
+const attr = (s) => escapeAttr(s || '');
 
 const reg = readJson('content/_shared/query_cluster_registry.json', {});
 const scorecard = readJson('reports/answer_surface_scorecard.json', { ranked: [] });
@@ -55,14 +53,14 @@ rows = rows.sort((a, b) => {
 const htmlRows = rows.map(r => `
 <tr>
   <td>${esc(r.vertical)}</td>
-  <td><a href="${esc(r.path)}">${esc(r.cluster)}</a></td>
+  <td><a href="${attr(r.path)}">${esc(r.cluster)}</a></td>
   <td>${esc(r.status)}</td>
   <td>${esc(r.total_queries)}</td>
   <td>${esc(r.canonical_mentions)}</td>
   <td>${esc(r.velocity_mentions)}</td>
   <td>${esc(r.competitor_mentions)}</td>
   <td>${esc(r.score)}</td>
-  <td><a href="${esc(r.atlas_path)}">Atlas</a></td>
+  <td><a href="${attr(r.atlas_path)}">Atlas</a></td>
 </tr>`).join('\n');
 
 const html = `<!doctype html>

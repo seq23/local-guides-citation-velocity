@@ -35,6 +35,7 @@
  */
 
 const fs = require('fs');
+const { decodeEntities } = require('../lib/html_text');
 const path = require('path');
 const { auditFix } = require('../validators/validate_agent_fix_ledger_truthfulness');
 
@@ -84,7 +85,7 @@ function buildUrlResolver() {
 }
 
 function decodeVariants(html) {
-  return html.replace(/&#8212;/g, '—').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  return decodeEntities(html);
 }
 function markerPresent(html, marker) {
   const raw = String(marker);

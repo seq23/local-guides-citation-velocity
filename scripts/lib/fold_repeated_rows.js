@@ -1,4 +1,5 @@
 'use strict';
+const { stripTags } = require('./html_text');
 /**
  * FOLD REPEATED TABLE ROWS -- one guidance sentence, said once.
  *
@@ -41,7 +42,7 @@ const QUESTION_START = /^(what|how|is|are|can|do|does|did|should|which|when|wher
 const HEADING = 'Which questions should I ask every provider?';
 
 function plain(html) {
-  return String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  return stripTags(html, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 }
 const norm = (html) => plain(html).toLowerCase();
 const wordsOf = (html) => plain(html).toLowerCase().match(/[a-z0-9][\w'’-]*/g) || [];
