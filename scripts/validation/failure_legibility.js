@@ -22,6 +22,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { escapeTableCell } = require('../lib/html_text');
 
 const MAX_DETAIL_LINES = 12;
 
@@ -126,7 +127,7 @@ function emitFailureLegibility(report, options = {}) {
     } else {
       md.push('| Validator | Status | First failure |', '| --- | --- | --- |');
       for (const row of summaryRows) {
-        const first = (row.details[0] || '').replace(/\|/g, '\\|').slice(0, 300);
+        const first = escapeTableCell((row.details[0] || '').slice(0, 300));
         md.push(`| \`${row.id}\` | ${row.status} | ${first} |`);
       }
       md.push('');

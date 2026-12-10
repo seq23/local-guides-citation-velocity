@@ -93,7 +93,7 @@ function checkBrandSeparation({ root, distDir, functionsDir }) {
     return out;
   };
   const sendingFiles = [...walkSrc(path.join(root, 'scripts')), ...walkSrc(fnDir)]
-    .filter((fp) => path.resolve(fp) !== path.resolve(__filename) && fs.readFileSync(fp, 'utf8').includes('api.resend.com'));
+    .filter((fp) => path.resolve(fp) !== path.resolve(__filename) && sendsViaResend(fs.readFileSync(fp, 'utf8')));
   const workflowFiles = walk(path.join(root, '.github', 'workflows'), (n) => /\.ya?ml$/.test(n));
   if (!sendingFiles.length) failures.push('scanned zero sending files (no scripts/ or functions/ file calls api.resend.com)');
   if (!workflowFiles.length) failures.push('scanned zero workflow files in .github/workflows/');
@@ -112,4 +112,11 @@ function checkBrandSeparation({ root, distDir, functionsDir }) {
   return { ok: failures.length === 0, distFiles: distFiles.length, functionFiles: functionFiles.length, sendingFiles: sendingFiles.length, workflowFiles: workflowFiles.length, failures };
 }
 
-module.exports = { checkBrandSeparation, FORBIDDEN, LEAD_FROM_PIN, WEEKLY_REPORT, WEEKLY_FROM_PIN };
+// A file sends through Resend when it names Resend's API host anywhere (a full
+// URL, a base URL with no trailing slash, or the bare host), and not as part of
+// a longer host name such as api.resend.com.example.org.
+function sendsViaResend(text) {
+  return /(?<![\w.-])api\.resend\.com(?![\w-]|\.\w)/i.test(String(text || ''));
+}
+
+module.exports = { checkBrandSeparation, sendsViaResend, FORBIDDEN, LEAD_FROM_PIN, WEEKLY_REPORT, WEEKLY_FROM_PIN };

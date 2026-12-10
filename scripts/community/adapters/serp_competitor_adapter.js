@@ -1,20 +1,10 @@
 const { buildRawSignal, fetchText, slugify } = require('../signal_utils');
+const { decodeEntities: decode, removeElements, stripTags } = require('../../lib/html_text');
 
-function decode(value) {
-  return String(value || '')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>');
-}
-
+// Search-result HTML is often entity-escaped markup: decode it once, then drop
+// the markup (no second decode, so "&amp;lt;" stays the text "&lt;").
 function clean(value) {
-  return decode(String(value || ''))
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+  return stripTags(removeElements(decode(value), ['script', 'style'], ' '), ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

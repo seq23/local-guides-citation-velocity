@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { decodeEntities, escapeRegExp, removeElements, stripTags } = require('../lib/html_text');
 const { deriveContentAtom } = require('../lib/content_atom');
 const { writeJsonVerified, readArtifactText } = require('../lib/agent_run_drop_integrity');
 const { routePage, routeForFamily } = require('../lib/page_family_router');
@@ -51,21 +52,10 @@ function titleNorm(value) { return normalizeSpace(value).toLowerCase().replace(/
 function compact(value, max = 340) { const v = normalizeSpace(value); return v.length <= max ? v : v.slice(0, max - 1).replace(/\s+\S*$/, '') + '…'; }
 function unique(values) { return [...new Set((values || []).map(v => normalizeSpace(v)).filter(Boolean))]; }
 
-function decodeEntities(value) {
-  return String(value || '')
-    .replace(/&mdash;/g, '—')
-    .replace(/&ndash;/g, '–')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
-}
+const DASHES = { mdash: '—', ndash: '–' };
 
 function htmlToText(html) {
-  return decodeEntities(String(html || '')
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+  return decodeEntities(stripTags(removeElements(html, ['script', 'style'], ' ')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
     .replace(/<\/div>/gi, '\n')
@@ -73,8 +63,7 @@ function htmlToText(html) {
     .replace(/<\/li>/gi, '\n')
     .replace(/<li\b[^>]*>/gi, '\n• ')
     .replace(/<t[dh]\b[^>]*>/gi, ' | ')
-    .replace(/<\/t[dh]>/gi, ' | ')
-    .replace(/<[^>]+>/g, ' '))
+    .replace(/<\/t[dh]>/gi, ' | '), ' '), DASHES)
     .replace(/\s+([•])\s+/g, '\n$1 ')
     .split(/\r?\n/)
     .map(line => line.replace(/[ \t]+/g, ' ').replace(/\s+\|\s+/g, ' | ').trim())
@@ -83,7 +72,7 @@ function htmlToText(html) {
 }
 
 function extractSection(html, heading) {
-  const re = new RegExp(`<h([23])\\b[^>]*>\\s*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*<\\/h\\1>`, 'i');
+  const re = new RegExp(`<h([23])\\b[^>]*>\\s*${escapeRegExp(heading)}\\s*<\\/h\\1>`, 'i');
   const m = re.exec(html);
   if (!m) return '';
   const rest = html.slice(m.index + m[0].length);

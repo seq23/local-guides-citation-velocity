@@ -35,6 +35,7 @@
  */
 
 const fs = require('fs');
+const { decodeEntities } = require('../lib/html_text');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -55,7 +56,7 @@ function pageText(rel) {
   let value = null;
   if (fs.existsSync(abs)) {
     const html = fs.readFileSync(abs, 'utf8');
-    value = { html, decoded: html.replace(/&#8212;/g, '—').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&') };
+    value = { html, decoded: decodeEntities(html) };
   }
   pageCache.set(rel, value);
   return value;

@@ -32,6 +32,7 @@
 'use strict';
 
 const cp = require('child_process');
+const { decodeEntities, stripTags } = require('./lib/html_text');
 const fs = require('fs');
 const path = require('path');
 const { headingFor, planHeadings, setHeadingPlan, shapeAnswer, stripScaffold, wordCount } = require('./lib/answer_shape');
@@ -54,14 +55,10 @@ const trackedHtml = () => cp.execSync("git ls-files '*.html'", { cwd: ROOT, maxB
   .toString().split('\n')
   .filter((f) => f && !f.startsWith('dist/') && !f.startsWith('data/') && !f.startsWith('templates/'));
 
-const decode = (s) => String(s || '')
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
-  .replace(/&#39;|&apos;/g, "'").replace(/&#8217;|&rsquo;/g, '’')
-  .replace(/&#8220;|&ldquo;/g, '“').replace(/&#8221;|&rdquo;/g, '”')
-  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+const decode = (s) => decodeEntities(s, { rsquo: '’', ldquo: '“', rdquo: '”' });
 const escape = (s) => String(s ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-const text = (h) => decode(String(h || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+const text = (h) => decode(stripTags(h, ' ')).replace(/\s+/g, ' ').trim();
 
 const H1_RE = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i;
 const ANSWER_RE = /(<section\b[^>]*\bdata-direct-answer=["']true["'][^>]*>[\s\S]*?<p[^>]*>)([\s\S]*?)(<\/p>)/i;

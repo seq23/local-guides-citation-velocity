@@ -1,4 +1,5 @@
 const { buildRawSignal, fetchJson, fetchText, slugify, recordFetchEvent, userAgent } = require('../signal_utils');
+const { decodeEntities, stripTags } = require('../../lib/html_text');
 
 const REDDIT_CONFIG = {
   delay_base_ms: 8000,
@@ -30,8 +31,8 @@ function subredditFromBaseUrl(baseUrl, sourceKey = '', source = {}) {
 }
 function compactQuery(term) { return String(term || '').replace(/\s+/g, '+').replace(/[^a-zA-Z0-9+_-]/g, '').slice(0, 120); }
 function postUrl(permalink) { if (!permalink) return ''; return /^https?:\/\//i.test(permalink) ? permalink : `https://www.reddit.com${permalink}`; }
-function htmlDecode(value) { return String(value || '').replace(/<!\[CDATA\[(.*?)\]\]>/gs, '$1').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'); }
-function textBetween(entry, tag) { const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'); const match = entry.match(re); return match ? htmlDecode(match[1]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : ''; }
+function htmlDecode(value) { return decodeEntities(String(value || '').replace(/<!\[CDATA\[(.*?)\]\]>/gs, '$1')); }
+function textBetween(entry, tag) { const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'); const match = entry.match(re); return match ? stripTags(htmlDecode(match[1]), ' ').replace(/\s+/g, ' ').trim() : ''; }
 function extractBestQuestion(title, body = '') {
   const text = `${title || ''} ${body || ''}`.replace(/\s+/g, ' ').trim();
   const matches = text.match(/([^.?!]*\b(cost|price|how much|should i|do i need|which|best|recommend|worth it|vs|near me|doctor|clinic|lawyer|dentist|provider|evaluation|assessment|appointment|what to ask|questions to ask)[^.?!]*[?]?)/gi);
@@ -52,9 +53,10 @@ async function redditOAuthToken() {
   if (!res.ok) { recordFetchEvent({ url: 'https://www.reddit.com/api/v1/access_token', status: 'http_error', http_status: res.status, error: `OAuth token HTTP ${res.status}`, mode: 'reddit_oauth' }); return null; }
   const json = await res.json(); return json.access_token || null;
 }
-async function oauthJson(path) { const token = await redditOAuthToken(); if (!token) return null; return fetchJson(`https://oauth.reddit.com${path}`, { reddit: true, mode: 'reddit_oauth', headers: { Authorization: `Bearer ${token}` }, accept: 'application/json' }); }
-async function collectOAuthNew(source, subreddit, limit, offset) { const json = await oauthJson(`/r/${encodeURIComponent(subreddit)}/new?limit=${limit}`); if (!json) return []; const children = json?.data?.children || []; return children.map((post, idx) => postToSignal(source, post, offset + idx, 'reddit_oauth')).filter(Boolean); }
-async function collectOAuthSearch(source, subreddit, term, limit, offset) { const q = compactQuery(term); if (!q) return []; const json = await oauthJson(`/r/${encodeURIComponent(subreddit)}/search?q=${q}&restrict_sr=1&sort=new&limit=${limit}`); if (!json) return []; const children = json?.data?.children || []; return children.map((post, idx) => postToSignal(source, post, offset + idx, 'reddit_oauth')).filter(Boolean); }
+// Public post listings from Reddit's API (the bearer token is a header, never part of what comes back).
+async function redditApiJson(path) { const token = await redditOAuthToken(); if (!token) return null; return fetchJson(`https://oauth.reddit.com${path}`, { reddit: true, mode: 'reddit_oauth', headers: { Authorization: `Bearer ${token}` }, accept: 'application/json' }); }
+async function collectOAuthNew(source, subreddit, limit, offset) { const json = await redditApiJson(`/r/${encodeURIComponent(subreddit)}/new?limit=${limit}`); if (!json) return []; const children = json?.data?.children || []; return children.map((post, idx) => postToSignal(source, post, offset + idx, 'reddit_oauth')).filter(Boolean); }
+async function collectOAuthSearch(source, subreddit, term, limit, offset) { const q = compactQuery(term); if (!q) return []; const json = await redditApiJson(`/r/${encodeURIComponent(subreddit)}/search?q=${q}&restrict_sr=1&sort=new&limit=${limit}`); if (!json) return []; const children = json?.data?.children || []; return children.map((post, idx) => postToSignal(source, post, offset + idx, 'reddit_oauth')).filter(Boolean); }
 async function collectJsonNew(source, subreddit, limit, offset) { const json = await fetchJson(`https://www.reddit.com/r/${encodeURIComponent(subreddit)}/new.json?limit=${limit}`, { reddit: true, mode: 'reddit_json' }); const children = json?.data?.children || []; return children.map((post, idx) => postToSignal(source, post, offset + idx, 'reddit_json')).filter(Boolean); }
 async function collectJsonSearch(source, subreddit, term, limit, offset) { const q = compactQuery(term); if (!q) return []; const json = await fetchJson(`https://www.reddit.com/r/${encodeURIComponent(subreddit)}/search.json?q=${q}&restrict_sr=1&sort=new&limit=${limit}`, { reddit: true, mode: 'reddit_json' }); const children = json?.data?.children || []; return children.map((post, idx) => postToSignal(source, post, offset + idx, 'reddit_json')).filter(Boolean); }
 async function collectRssNew(source, subreddit, offset) { return parseRedditRss(source, await fetchText(`https://www.reddit.com/r/${encodeURIComponent(subreddit)}/new/.rss`, { reddit: true, mode: 'reddit_rss' }), offset); }

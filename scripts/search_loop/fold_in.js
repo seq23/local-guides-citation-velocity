@@ -39,6 +39,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { decodeEntities, removeElements, stripTags } = require('../lib/html_text');
 const cp = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -62,7 +63,7 @@ const NO_ENDORSE = /we do not endorse or recommend any lawyer/i;
 function mainText(html) {
   const m = html.match(/<main\b[\s\S]*?<\/main>/i);
   const body = m ? m[0] : html;
-  return body.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+  return decodeEntities(stripTags(removeElements(body, ['script', 'style'], ' '), ' ')).replace(/\s+/g, ' ');
 }
 function titleOf(html) { return ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').trim(); }
 
@@ -72,7 +73,7 @@ function piProblems(html, vertical) {
   if (REFERRAL_SERVICE.test(text)) p.push(`pi: "${text.match(REFERRAL_SERVICE)[0]}" (never call anything a lawyer referral service)`);
   if (vertical === 'personal-injury') {
     if (PI_RANKING.test(text)) p.push(`pi: ranking word "${text.match(PI_RANKING)[0]}" on an accident page (no best/top/expert)`);
-    if (!NO_ENDORSE.test(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))) p.push('pi: missing "we do not endorse or recommend any lawyer"');
+    if (!NO_ENDORSE.test(stripTags(html, ' ').replace(/\s+/g, ' '))) p.push('pi: missing "we do not endorse or recommend any lawyer"');
   }
   return p;
 }

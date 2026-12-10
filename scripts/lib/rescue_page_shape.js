@@ -7,7 +7,8 @@ const { foldRepeatedRows } = require('./fold_repeated_rows');
 const openings = require('../../config/search_rescue_openings.json');
 const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const QUESTION_START = /^(what|how|is|are|can|do|does|did|should|which|when|where|why|will|who|would|could)\b/i;
-const plain = s => String(s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const { removeElements, stripTags } = require('./html_text');
+const plain = s => stripTags(s, ' ').replace(/\s+/g, ' ').trim();
 function removeSections(html, openingPattern) {
   let match;
   while ((match = openingPattern.exec(html))) {
@@ -40,7 +41,7 @@ function removeSections(html, openingPattern) {
  * invented -- every question and answer here comes out of the page's own JSON-LD.
  */
 function showSchemaFaq(html) {
-  const visible = plain(String(html).replace(/<script[\s\S]*?<\/script>/gi, ' ')).toLowerCase();
+  const visible = plain(removeElements(html, ['script'], ' ')).toLowerCase();
   const questions = [];
   for (const block of String(html).matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     let data; try { data = JSON.parse(block[1]); } catch { continue; }

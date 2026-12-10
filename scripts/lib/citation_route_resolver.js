@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { stripTags } = require('./html_text');
 const ROOT = path.resolve(__dirname, '../..');
 function rel(p) { return path.join(ROOT, p); }
 function normalizeImplementationPath(value) {
@@ -52,7 +53,7 @@ function walkHtml(dir, prefix='', out=[]) {
   }
   return out;
 }
-function titleOf(file) { try { const text=fs.readFileSync(rel(file),'utf8'); return (text.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)||text.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)||[])[1]?.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim() || ''; } catch { return ''; } }
+function titleOf(file) { try { const text=fs.readFileSync(rel(file),'utf8'); const m = (text.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)||text.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)||[])[1]; return m == null ? '' : stripTags(m, ' ').replace(/\s+/g,' ').trim(); } catch { return ''; } }
 let ROUTE_REGISTRY_CACHE = null;
 // .build-cache/ (scripts/lib/build_cache.js) snapshots full copies of every
 // rendered .html page under its own directory to restore on a cache hit -

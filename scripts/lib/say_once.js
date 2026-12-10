@@ -1,4 +1,5 @@
 'use strict';
+const { stripTags } = require('./html_text');
 /**
  * SAY IT ONCE — no phrase more than three times on one page.
  *
@@ -71,7 +72,7 @@ const SLOT_MAX = 3;
 const HOME_ORDER = ['definition', 'qa-block', 'acc-panel'];
 
 function plain(html) {
-  return String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  return stripTags(html, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** The sampler's tokenizer, exactly: `wordsOf` in page-quality-sample.mjs. */

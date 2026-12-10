@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { decodeEntities, removeElements, stripTags } = require('./html_text');
 const { normalizeSeoExecution } = require('./seo_execution_contract');
 const { readArtifactText } = require('./agent_run_drop_integrity');
 
@@ -22,15 +23,11 @@ function relRoot(root, rel) { return path.join(root, rel); }
 function readText(root, rel) { return readArtifactText(relRoot(root, rel), { label: rel }); }
 function readJson(root, rel, fallback = null) { try { return JSON.parse(readText(root, rel)); } catch { return fallback; } }
 function htmlToText(html) {
-  return String(html || '')
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+  const marked = removeElements(html, ['script', 'style'], ' ')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|tr|li|h2|h3|h4)>/gi, '\n')
-    .replace(/<li\b[^>]*>/gi, '\n• ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&mdash;/g, '—').replace(/&ndash;/g, '–').replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/<li\b[^>]*>/gi, '\n• ');
+  return decodeEntities(stripTags(marked, ' '), { mdash: '—', ndash: '–' })
     .split(/\r?\n/).map(normalizeSpace).filter(Boolean).join('\n');
 }
 function parseCsv(text) {

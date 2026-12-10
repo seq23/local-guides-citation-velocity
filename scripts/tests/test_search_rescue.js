@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const { stripTags } = require('../lib/html_text');
 const rescue = require('../lib/search_rescue');
 const { shape } = require('../lib/rescue_page_shape');
 const kept = new Set(rescue.policy.kept.map(p => p.path));
@@ -113,7 +114,7 @@ assert.ok(parsed.every(([from,, status]) => !/[*:]/.test(from) && status === '30
   const visibleWords = html => {
     const main = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(html);
     assert.ok(main, 'directory() must emit a <main>');
-    return main[1].replace(/<[^>]+>/g, ' ').split(/\s+/).filter(w => /[a-z0-9]/i.test(w)).length;
+    return stripTags(main[1], ' ').split(/\s+/).filter(w => /[a-z0-9]/i.test(w)).length;
   };
   const frame = '<html><head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"x"},{"@type":"ItemList"}]}</script></head><body><main><h1>old</h1><p>thin</p></main></body></html>';
   const pages = [

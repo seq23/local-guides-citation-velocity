@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const fs = require('fs');
+const { stripTags } = require('./lib/html_text');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -17,7 +18,7 @@ function hasLink(html, href){
   return html.includes(`href="${href}"`) || html.includes(`href='${href}'`);
 }
 function words(html){
-  return html.replace(/<[^>]+>/g,' ').split(/\s+/).filter(Boolean).length;
+  return stripTags(html, ' ').split(/\s+/).filter(Boolean).length;
 }
 
 const reg = readJson('content/_shared/query_cluster_registry.json');

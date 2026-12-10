@@ -1,4 +1,6 @@
 'use strict';
+
+const { stripTags } = require('./html_text');
 /**
  * Read citation-velocity artifacts back OUT of rendered HTML.
  *
@@ -26,7 +28,7 @@ function unescapeHtml(value) {
     // & last: unescaping it first would turn "&amp;lt;" into "<".
     .replaceAll('&amp;', '&');
 }
-function textOf(html) { return unescapeHtml(String(html || '').replace(/<[^>]+>/g, '')); }
+function textOf(html) { return unescapeHtml(stripTags(html, '')); }
 
 function parseRows(body) {
   const table = body.match(/<div class="table-wrap"><table>([\s\S]*?)<\/table><\/div>/);

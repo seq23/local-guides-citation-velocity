@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { removeElements, stripTags } = require('./lib/html_text');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -29,9 +30,7 @@ function titleFromPath(p) {
 }
 
 function strippedTextLength(html) {
-  return html.replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<[^>]*>/g, '')
+  return stripTags(removeElements(html, ['script', 'style'], ''), '')
     .replace(/\s+/g, ' ')
     .trim().length;
 }

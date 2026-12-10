@@ -1,11 +1,10 @@
 'use strict';
 
+const { decodeEntities } = require('./html_text');
+
 function normalizeText(value) {
-  return String(value || '')
+  return decodeEntities(value)
     .toLowerCase()
-    .replace(/&amp;/g, '&')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&quot;/g, '"')
     .replace(/[^a-z0-9$+%/.'-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

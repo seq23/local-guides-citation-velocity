@@ -35,6 +35,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { decodeEntities, removeElements, stripTags } = require('../lib/html_text');
 const { isMedicalHubRoute, costSpecForRoute, priceSpecificationNodes, pageRoute, COST_SPECS_REL } = require('../lib/medical_schema');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -78,8 +79,7 @@ function nodesOfType(value, type, out = []) {
   return out;
 }
 function visibleText(html) {
-  return String(html || '').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ');
+  return decodeEntities(stripTags(removeElements(html, ['script'], ' '), ' ')).replace(/\s+/g, ' ');
 }
 
 const VOCAB_REL = 'data/schema/schemaorg_vocab.json';
