@@ -91,3 +91,13 @@ test('installClarity removes a build-installed tag even when it is nested to sur
   const out = installClarity(`<html><head>${hidden}</head><body><p>Guide</p></body></html>`, tag);
   assert.doesNotMatch(out, /clarity-loader/);
 });
+
+test('brand separation scans every file that names the Resend API host', () => {
+  const { sendsViaResend } = require('../lib/brand_separation');
+  assert.equal(sendsViaResend("fetch('https://api.resend.com/emails', opts)"), true);
+  assert.equal(sendsViaResend('const API = "https://api.resend.com"; fetch(API + "/emails")'), true);
+  assert.equal(sendsViaResend('RESEND_HOST=api.resend.com'), true);
+  assert.equal(sendsViaResend('https://api.resend.com.example.org/'), false);
+  assert.equal(sendsViaResend('https://xapi.resend.com/'), false);
+  assert.equal(sendsViaResend('no sender here'), false);
+});
