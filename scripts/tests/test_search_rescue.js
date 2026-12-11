@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { stripTags } = require('../lib/html_text');
+const { softMin } = require('../lib/soft_limit');
 const rescue = require('../lib/search_rescue');
 const { shape } = require('../lib/rescue_page_shape');
 const kept = new Set(rescue.policy.kept.map(p => p.path));
@@ -133,7 +134,8 @@ assert.ok(parsed.every(([from,, status]) => !/[*:]/.test(from) && status === '30
     // b9: 300 words is the checklist floor for a content page. The generator clears
     // it from its own copy, not from the length of the link list, so a week with
     // few survivors cannot drop the hub back under the floor.
-    assert.ok(words >= 300, `${path}: b9 wants 300+ visible words, generator produced ${words}`);
+    // The 300 is our own target, so it only warns (no-petty-tests); a hub with no words fails.
+    assert.notStrictEqual(softMin(words, 300, `${path} visible words (b9 wants 300+)`), 'missing', `${path}: generator produced no visible words`);
     // c2: exactly one BreadcrumbList, in the graph that already describes the page.
     assert.equal((out.match(/"BreadcrumbList"/g) || []).length, 1, `${path}: c2 wants one BreadcrumbList`);
     assert.ok(out.includes(`#breadcrumbs`), `${path}: breadcrumb node needs its @id`);

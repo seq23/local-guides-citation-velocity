@@ -45,7 +45,7 @@ Scripts a job may run on the model's request, as `npm run <name> -- <args>` in t
 - `test:blocked-lead-domains` — `node scripts/tests/test_blocked_lead_domains.mjs`
 - `test:brand-separation` — `node scripts/tests/test_brand_separation.js`
 - `test:clarity-conversion` — `node --test scripts/tests/test_clarity_conversion.js`
-- `test:floor-rule` — `node --test scripts/tests/test_floor_rule.js`
+- `test:soft-limit` — `node --test scripts/tests/test_soft_limit.js`
 - `test:github-write-retry` — `node scripts/tests/test_github_write_retry.js`
 - `test:search-intelligence` — `node scripts/tests/test_search_intelligence.js`
 - `test:search-loop` — `node scripts/tests/test_search_loop_fold_in.js`

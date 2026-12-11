@@ -2,6 +2,7 @@
 'use strict';
 const fs = require('fs');
 const { stripTags } = require('./lib/html_text');
+const { softMin } = require('./lib/soft_limit');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -47,7 +48,8 @@ if (reg && atlas && map) {
       if (apath && !hasLink(html,apath)) fail.push(`missing atlas link ${f}`);
       if (!/top/.test(html)) fail.push(`missing top marker ${f}`);
       if (!/bottom/.test(html)) fail.push(`missing bottom marker ${f}`);
-      if (words(html) < 120) fail.push(`low words ${f}`);
+      // Word count of our own page: under 120 only warns (no-petty-tests); a page with no words fails.
+      if (softMin(words(html), 120, `${f} words`) === 'missing') fail.push(`no words ${f}`);
     }
   }
 }

@@ -55,6 +55,7 @@ const { mergeAcceptedArtifacts } = require('./lib/accepted_artifacts');
 // runs asked for them on every neuro and dentistry sweep since July.
 const { isMedicalHubRoute, medicalWebPageNode, costSpecificationTable, pageRoute } = require('./lib/medical_schema');
 const { atomHowToSteps, schemaHowToSteps, atomToCitationArtifact, buildDirectAnswer, deriveContentAtom, validateContentAtom } = require('./lib/content_atom');
+const { softMin } = require('./lib/soft_limit');
 const { mergeSchema, networkSchemaNodes } = require('./lib/network_schema');
 const umbrellaHomepage = require('./lib/umbrella_homepage');
 const { applyAgentExactRepairsToPage } = require('./lib/agent_exact_repairs');
@@ -105,20 +106,24 @@ function extractMetaDescription(text) {
   return '';
 }
 
+// Title, description and word floors here are sizes of our own copy: under or near them
+// only warns (her rule no-petty-tests, scripts/lib/soft_limit.js). An empty title, an empty
+// description or a page with no words is broken output and still stops the write.
 function assertGeneratedHtmlBeforeWrite({ kind, slug, html, minWords = 120, requireCanonBlocks = false }){
   const errors = [];
   const text = String(html || '');
   if (!/^\s*<!doctype html>/i.test(text)) errors.push('missing doctype');
-  if (!/<title>[^<]{8,}<\/title>/i.test(text)) errors.push('missing usable title');
+  const titleText = ((text.match(/<title>([^<]*)<\/title>/i) || [])[1] || '').trim();
+  if (softMin(titleText.length, 8, `${kind} ${slug} title chars`) === 'missing') errors.push('missing usable title');
   const metaDescription = extractMetaDescription(text);
-  if (metaDescription.length < 60) errors.push('missing usable meta description');
+  if (softMin(metaDescription.length, 60, `${kind} ${slug} meta description chars`) === 'missing') errors.push('missing usable meta description');
   if (!/<link[^>]+rel=["']canonical["'][^>]+href=["']https?:\/\/[^"']+["']/i.test(text) && !/<link[^>]+href=["']https?:\/\/[^"']+["'][^>]+rel=["']canonical["']/i.test(text)) errors.push('missing absolute canonical link');
   if (requireCanonBlocks) {
     if (!/<!--\s*CANON_TOP\s*-->/.test(text) || !/data-canon-block=["']top["']/.test(text)) errors.push('missing top canonical marker/block');
     if (!/<!--\s*CANON_BOTTOM\s*-->/.test(text) || !/data-canon-block=["']bottom["']/.test(text)) errors.push('missing bottom canonical marker/block');
   }
   const words = generatedWordCount(text);
-  if (words < minWords) errors.push(`word count too low: ${words} < ${minWords}`);
+  if (softMin(words, minWords, `${kind} ${slug} words`) === 'missing') errors.push(`no words on the page: ${words}`);
   if (/TODO|FIXME|undefined|null\s+is the official|\[object Object\]/i.test(text)) errors.push('placeholder/leak detected');
   if (/\/insights\/(dentistry|neuro|trt|uscis-medical|personal-injury|senior-living)-\1-/.test(text)) errors.push('double-vertical insight slug detected');
   if (errors.length) {

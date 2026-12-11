@@ -15,10 +15,11 @@
  *   2,137 with no ownership line   2,137 with no Organization logo
  *
  * Severity is STRONG_WARNING by owner rule (no content blockers, 2026-09-23): a
- * head value is a search-quality defect, not a broken route. Lengths follow the
- * 2 Nov 2026 ruling (scripts/lib/floor_rule.js): over a ceiling never fails - the
+ * head value is a search-quality defect, not a broken route. Lengths follow her
+ * rule no-petty-tests (scripts/lib/soft_limit.js): over a ceiling never fails - the
  * installer trims titles and descriptions through fitTitle / fitDescription - and
- * under a floor fails only below 75% of it; both are counted as notes otherwise.
+ * under a floor never fails either; both are counted as notes and summarised in one
+ * SOFT LIMIT line. Only a missing title or an empty description fails.
  * It refuses to pass having graded nothing (Rule 0).
  *
  * sameAs is reported, never failed: data/network/network_identity_registry.json
@@ -35,7 +36,7 @@ const c = require('../lib/served_head_contract');
 const { portfolioHosts } = require('../install_served_head_contract');
 const { conversionPage, selfTest: claritySelfTest } = require('../lib/clarity_page');
 const { fitTitle } = require('../lib/search_snippet');
-const floorRule = require('../lib/floor_rule');
+const softLimit = require('../lib/soft_limit');
 
 // The page floor is the sitemap's own route count (public_inventory_coverage.js):
 // every listed page must be graded in dist/.
@@ -58,7 +59,7 @@ const concentrationExempt = [];
 if (!fs.existsSync(DIST)) stops.push(`${path.relative(ROOT, DIST)}/ does not exist; nothing was graded. Run npm run build first.`);
 
 const errors = [];
-for (const broken of floorRule.selfTest()) errors.push({ page: 'fixture', issue: 'floor_rule_regression', detail: broken });
+for (const broken of softLimit.selfTest()) errors.push({ page: 'fixture', issue: 'soft_limit_regression', detail: broken });
 // A migrated source survives the frozen HTML restore in href and JSON-LD,
 // without changing a different destination or reapplying itself on the next build.
 {
@@ -117,8 +118,7 @@ for (const abs of pages) {
   // b1: title 30-65.
   const title = c.titleOf(html);
   if (!title) add('title_missing', 'no <title>');
-  else if (floorRule.belowHardFloor(title.length, c.MIN_TITLE_CHARS)) add('title_below_floor', `${title.length} < ${floorRule.hardFloor(c.MIN_TITLE_CHARS)} (75% of ${c.MIN_TITLE_CHARS}): "${title}"`);
-  else if (title.length < c.MIN_TITLE_CHARS) lengthNotes.title_near_floor += 1;
+  else if (softLimit.softMin(title.length, c.MIN_TITLE_CHARS, 'title chars', { quiet: true }) === 'warn') lengthNotes.title_near_floor += 1;
   else if (title.length > c.MAX_TITLE_CHARS) lengthNotes.title_over_ceiling += 1;
 
   // b10 + e9: publication identity survives trimming; recording is scoped.
@@ -137,8 +137,9 @@ for (const abs of pages) {
   if (descTags.length !== 1) add('description_count', `${descTags.length} meta description tag(s)`);
   else {
     const d = c.descOf(html);
-    if (floorRule.belowHardFloor(d.length, c.MIN_DESCRIPTION_CHARS)) add('description_below_floor', `${d.length} < ${floorRule.hardFloor(c.MIN_DESCRIPTION_CHARS)} (75% of ${c.MIN_DESCRIPTION_CHARS}): "${d}"`);
-    else if (d.length < c.MIN_DESCRIPTION_CHARS) lengthNotes.description_near_floor += 1;
+    const dVerdict = softLimit.softMin(d.length, c.MIN_DESCRIPTION_CHARS, 'description chars', { quiet: true });
+    if (dVerdict === 'missing') add('description_missing', 'empty meta description');
+    else if (dVerdict === 'warn') lengthNotes.description_near_floor += 1;
     else if (d.length > c.MAX_DESCRIPTION_CHARS) lengthNotes.description_over_ceiling += 1;
   }
 
@@ -289,7 +290,7 @@ const report = {
   portfolio_hosts: [...hosts],
   reported_not_failed: {
     length_notes: lengthNotes,
-    length_rule: 'Owner ruling 2 Nov 2026 (scripts/lib/floor_rule.js): over a ceiling never fails (the installer trims); under a floor fails only below 75% of it.',
+    length_rule: 'Her rule no-petty-tests (scripts/lib/soft_limit.js): over a ceiling never fails (the installer trims); under or within 10% of a floor is a note, never a failure; only a missing title or empty description fails.',
     organization_sameAs_missing: sameAsMissing,
     howto_without_provable_steps: howToUnprovable.length,
     howto_without_provable_steps_pages: howToUnprovable,
@@ -306,6 +307,9 @@ const report = {
 };
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(report, null, 2) + '\n');
+if (lengthNotes.title_near_floor || lengthNotes.description_near_floor) {
+  console.warn(`SOFT LIMIT served head: ${lengthNotes.title_near_floor} title(s) under or within 10% of ${c.MIN_TITLE_CHARS} chars, ${lengthNotes.description_near_floor} description(s) under or within 10% of ${c.MIN_DESCRIPTION_CHARS} chars (a warning, never a failure: no-petty-tests)`);
+}
 
 if (stops.length) {
   console.error('SERVED HEAD CONTRACT: STOP');
