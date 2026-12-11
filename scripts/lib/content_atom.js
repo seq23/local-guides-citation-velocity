@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { softMin } = require('./soft_limit');
 const { shapeAnswer, stripIngestResidue, stripScaffold } = require('./answer_shape');
 
 const { withoutBuildAcceptanceCriteria } = require('./internal_instruction_text');
@@ -215,7 +216,8 @@ function validateContentAtom(atom, context = {}) {
   const errors = [];
   if (!atom || typeof atom !== 'object') return ['missing_content_atom'];
   if (!ALLOWED_ATOM_TYPES.includes(atom.type)) errors.push(`unsupported_atom_type:${atom.type || 'missing'}`);
-  if (clean(atom.title).length < 12) errors.push('atom_title_too_short');
+  // Title length is our own copy: short only warns (no-petty-tests); an empty title fails.
+  if (softMin(clean(atom.title).length, 12, `content atom "${clean(atom.title)}" title chars`) === 'missing') errors.push('atom_title_missing');
   if (!clean(atom.atom_id).startsWith('ATOM-')) errors.push('missing_atom_id');
   if (!/^[a-f0-9]{24}$/i.test(clean(atom.uniqueness_key))) errors.push('missing_uniqueness_key');
   if (atom.semantic_signature && !/^[a-f0-9]{24}$/i.test(clean(atom.semantic_signature))) errors.push('invalid_semantic_signature');
@@ -230,7 +232,9 @@ function validateContentAtom(atom, context = {}) {
     if (!Array.isArray(atom.steps) || atom.steps.length < 3 || atom.steps.some((step) => !clean(step.label) || !clean(step.action))) errors.push('framework_steps_insufficient');
   }
   if (atom.type === 'copy_paste_prompt') {
-    if (!Array.isArray(atom.lines) || atom.lines.length < 3 || atom.lines.some((line) => clean(line).length < 12)) errors.push('prompt_lines_insufficient');
+    // Three lines matches deriveContentAtom's own threshold (behaviour, kept hard); a line's length is
+    // our own copy, so a short line only warns and an empty one fails (no-petty-tests).
+    if (!Array.isArray(atom.lines) || atom.lines.length < 3 || atom.lines.some((line) => softMin(clean(line).length, 12, 'content atom prompt line chars') === 'missing')) errors.push('prompt_lines_insufficient');
   }
   if (atom.type === 'decision_tree') {
     if (!Array.isArray(atom.branches) || atom.branches.length < 3 || atom.branches.some((branch) => !clean(branch.condition) || !clean(branch.action))) errors.push('decision_branches_insufficient');
