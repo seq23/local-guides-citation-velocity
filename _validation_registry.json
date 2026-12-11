@@ -724,29 +724,31 @@
     },
     {
       "id": "preflight-velocity-integrity",
-      "title": "Legacy preflight monolith",
+      "title": "Velocity integrity: served insight pages link their hubs, live pages are staged",
       "path": "scripts/preflight_velocity_integrity.js",
       "command": "node scripts/preflight_velocity_integrity.js",
-      "status": "RETIRED",
-      "severity": "INFO",
-      "tier": "Retired",
+      "status": "ACTIVE",
+      "severity": "HARD_FAIL",
+      "tier": "Tier 5",
       "scope": "CONTAINER",
-      "profiles": [],
-      "tags": [
-        "retired"
+      "profiles": [
+        "audit",
+        "core",
+        "local",
+        "release",
+        "strict"
       ],
-      "risk_prevented": "None; historical compatibility only.",
-      "why_existing_checks_do_not_cover": "Superseded by focused admitted validators.",
-      "estimated_runtime_seconds": 60,
+      "tags": [
+        "render",
+        "links",
+        "inventory"
+      ],
+      "risk_prevented": "A kept insight page that loses its cluster or atlas hub link, an atlas count that drifts from the registries, or a live page that is not staged (or a promoted page lost from live) ships unnoticed.",
+      "why_existing_checks_do_not_cover": "publish-inventory checks route admission and render checks check page shape; neither checks that a served insight page links its cluster and atlas hubs at their final destination, nor that the live list is a subset of the staged list.",
+      "estimated_runtime_seconds": 1,
       "timeout_seconds": 300,
       "evidence_file": null,
-      "failure_action": "record finding and continue",
-      "replacement_ids": [
-        "validation-registry",
-        "render-integrity",
-        "publish-inventory"
-      ],
-      "retirement_reason": "Superseded by the registry-driven core profile; old monolith duplicated multiple checks.",
+      "failure_action": "stop release and repair",
       "depends_on": [],
       "requires_files": [],
       "prepare_commands": [],
@@ -754,7 +756,9 @@
       "prepare_mutates_files": [],
       "produces_files": [],
       "mutates_files": [],
-      "enforce_no_source_mutation": true
+      "enforce_no_source_mutation": true,
+      "evidence_policy": "CENTRAL_RUNNER_LOG_AND_PROFILE_SUMMARY",
+      "hard_fail_basis": "public_route_integrity"
     },
     {
       "id": "programmatic-substance",
