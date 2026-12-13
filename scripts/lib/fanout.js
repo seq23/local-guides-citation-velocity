@@ -107,10 +107,16 @@ const VERTICAL_TERMS = {
   }
 };
 
+// The legal pages (terms, privacy notice, disclaimer) carry only their legal text: no
+// "Related search intents" block, and no entry in the fanout manifest or release clusters
+// (web-seo with legal-counsel-panel, 12 Dec 2026). Every other page keeps its block.
+const LEGAL_PAGE_SLUGS = Object.freeze(['/terms.html', '/privacy.html', '/disclaimer.html']);
+
 function inferPageFamily(meta){
   const slug = String(meta.slug || '');
   const surface = String(meta.surface || '');
   if (slug === '/') return 'home';
+  if (LEGAL_PAGE_SLUGS.includes(slug)) return 'legal';
   if (slug === '/tools/') return 'tools';
   if (slug === '/glossary/') return 'glossary';
   if (slug === '/medium/' || surface === 'medium-archive') return 'archive';
@@ -321,7 +327,8 @@ function injectFanoutIntoHtml(html, data){
 
   // The homepage carries no visible query grid (owner-approved layout, 14 Oct
   // 2026): its fanout data still goes to the manifest and release clusters.
-  if (!data || !data.variant_count || data.page_family === 'medium-article' || data.page_family === 'home') {
+  // A legal page carries none either (LEGAL_PAGE_SLUGS).
+  if (!data || !data.variant_count || ['medium-article', 'home', 'legal'].includes(data.page_family)) {
     return cleaned.replace(fanoutBlockPattern, '\n');
   }
 
@@ -361,6 +368,7 @@ function injectFanoutIntoHtml(html, data){
 }
 
 module.exports = {
+  LEGAL_PAGE_SLUGS,
   buildFanoutData,
   injectFanoutIntoHtml,
   renderFanoutBlock,

@@ -76,7 +76,36 @@ pin('the wording is the guide sites\' file: same five clauses and the $100 cap',
 pin('the check catches every hostile fixture and passes the good site', () => {
   const r = selfTest();
   assert.deepStrictEqual(r.missed, []);
-  assert.ok(r.cases >= 10);
+  assert.ok(r.cases >= 15);
+});
+
+pin('the build gives legal pages no "Related search intents" block and keeps it on other pages', () => {
+  const fanout = require('../lib/fanout');
+  const page = '<main><h1 class="h1">Title</h1><p class="muted">Deck.</p><section class="card">Body</section></main>';
+  const render = (slug, title) => fanout.injectFanoutIntoHtml(page, fanout.buildFanoutData({ slug, title, description: title, vertical: 'generic', surface: 'utility' }));
+  const hasBlock = (html) => /data-fanout-block="true"/.test(html);
+  for (const slug of ['/terms.html', '/privacy.html', '/disclaimer.html']) {
+    const data = fanout.buildFanoutData({ slug, title: 'Legal page', vertical: 'generic', surface: 'utility' });
+    assert.strictEqual(data.page_family, 'legal', `${slug} is not read as a legal page`);
+    assert.ok(!hasBlock(render(slug, 'Legal page')), `${slug} still gets the block`);
+    // A block left from an earlier build is taken out, not kept.
+    const stale = page.replace('</main>', fanout.renderFanoutBlock({ buckets: [{ label: 'x', variants: ['y'] }], links: [] }) + '</main>');
+    assert.ok(!hasBlock(fanout.injectFanoutIntoHtml(stale, data)), `${slug} keeps a stale block`);
+  }
+  assert.ok(hasBlock(render('/about.html', 'About The Industry Guides')), 'a normal utility page lost its block');
+  assert.ok(hasBlock(render('/dentistry/what-is-a-crown/', 'What is a dental crown')), 'a guide page lost its block');
+});
+
+pin('the built outputs list no search intents for legal pages: release clusters and llms-full.txt', () => {
+  const legal = ['/terms.html', '/privacy.html', '/disclaimer.html'];
+  const clusters = JSON.parse(fs.readFileSync(path.join(ROOT, 'releases', 'fanout_query_clusters.generic.json'), 'utf8'));
+  const slugs = (Array.isArray(clusters) ? clusters : []).map((c) => c.slug);
+  assert.ok(slugs.length > 0, 'the generic cluster file is empty; nothing was checked');
+  for (const slug of legal) assert.ok(!slugs.includes(slug), `${slug} is in the release fanout clusters`);
+  assert.ok(slugs.includes('/about.html'), 'a normal page left the release fanout clusters');
+  const llms = fs.readFileSync(path.join(ROOT, 'llms-full.txt'), 'utf8');
+  for (const slug of legal) assert.ok(!llms.includes(`theindustryguides.com${slug} answers:`), `llms-full.txt maps queries to ${slug}`);
+  assert.ok(llms.includes('theindustryguides.com/about.html answers:'), 'a normal page lost its llms-full.txt mapping');
 });
 
 if (process.exitCode) process.exit(process.exitCode);
