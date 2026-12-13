@@ -11,6 +11,9 @@
  *  3. Every served page has a site footer linking /terms. Zero footers checked is a failure.
  *  4. Every footer and /terms carry the 988 line word for word (a safety text; the hub hosts
  *     neuro content).
+ *  5. The legal pages (/terms, /privacy, /disclaimer) carry no "Related search intents" fanout
+ *     block, and some other served page still does (so the check is not passing on a site that
+ *     lost the block everywhere). Source: scripts/lib/fanout.js LEGAL_PAGE_SLUGS.
  *
  * selfTest() breaks each rule on a fixture and must see it caught; scripts/tests/test_site_terms.js
  * runs it and the publish-time pass on real-shaped footers.
@@ -20,6 +23,11 @@ const os = require('os');
 const path = require('path');
 const { htmlToText } = require('./html_text');
 const siteTerms = require('./site_terms');
+const { LEGAL_PAGE_SLUGS } = require('./fanout');
+
+// The fanout block's structural marker, written by scripts/lib/fanout.js renderFanoutBlock.
+const FANOUT_BLOCK_RE = /<section\b[^>]*\bdata-fanout-block="true"/i;
+const LEGAL_FILES = new Set(LEGAL_PAGE_SLUGS.map((slug) => slug.replace(/^\//, '')));
 
 const CLAUSES = {
   'not-advice': { means: 'it is not professional advice', test: (t) => /\bnot\b[^.]*\badvice\b/i.test(t) },
@@ -74,12 +82,17 @@ function check(distDir) {
   if (!inSitemap) failures.push('/terms is in no sitemap file');
 
   // 3 + 4. Every served page's footer.
-  const noFooter = []; const noLink = []; const noCrisis = [];
+  const noFooter = []; const noLink = []; const noCrisis = []; const legalWithFanout = [];
+  const legalSeen = new Set(); let fanoutPages = 0;
   for (const fp of walk(distDir)) {
     const html = fs.readFileSync(fp, 'utf8');
     if (!/<html/i.test(html)) continue;
     stats.pages += 1;
     const rel = path.relative(distDir, fp);
+    // 5. Legal pages carry only their legal text.
+    const relUrl = rel.split(path.sep).join('/');
+    if (LEGAL_FILES.has(relUrl)) { legalSeen.add(relUrl); if (FANOUT_BLOCK_RE.test(html)) legalWithFanout.push(relUrl); }
+    else if (FANOUT_BLOCK_RE.test(html)) fanoutPages += 1;
     const foot = (html.match(/<footer\b[^>]*class="[^"]*\bsite-footer\b[^"]*"[\s\S]*?<\/footer>/gi) || []).join('\n');
     if (!foot) { noFooter.push(rel); continue; }
     stats.footers += 1;
@@ -90,6 +103,10 @@ function check(distDir) {
   if (noFooter.length) failures.push(`${noFooter.length}/${stats.pages} served pages have no site footer, e.g. ${noFooter.slice(0, 3).join(', ')}`);
   if (noLink.length) failures.push(`${noLink.length}/${stats.footers} page footers do not link /terms, e.g. ${noLink.slice(0, 3).join(', ')}`);
   if (noCrisis.length) failures.push(`${noCrisis.length}/${stats.footers} page footers lack the crisis line, e.g. ${noCrisis.slice(0, 3).join(', ')}`);
+  for (const f of LEGAL_FILES) if (!legalSeen.has(f)) failures.push(`legal page ${f} is not built`);
+  if (legalWithFanout.length) failures.push(`legal pages carry the "Related search intents" fanout block: ${legalWithFanout.join(', ')}`);
+  if (!fanoutPages) failures.push('no served page outside the legal pages carries a fanout block; the legal exemption check would prove nothing');
+  stats.fanout_pages = fanoutPages;
   return { failures, stats };
 }
 
@@ -115,6 +132,9 @@ function checkServed(root) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+// A real block from the real renderer, so the fixture breaks if the marker changes.
+const FANOUT_FIXTURE = require('./fanout').renderFanoutBlock({ page_family: 'detail', vertical: 'generic', buckets: [{ label: 'Nearby', variants: ['example search'] }], links: [] });
+
 /** A minimal good site, built through the real renderer and publish pass. */
 function writeFixture(dir, { terms, pages, sitemap }) {
   fs.mkdirSync(path.join(dir, 'sitemaps'), { recursive: true });
@@ -130,7 +150,13 @@ function goodSite() {
   const page = (main) => siteTerms.applyToServedPage(`<!doctype html><html><head><title>x</title></head><body><main>${main}</main><footer class="site-footer"><div class="container"><p class="muted"><a href="/about">About</a> · <a href="/privacy">Privacy</a></p></div></footer></body></html>`);
   return {
     terms: page(siteTerms.termsInnerHtml()),
-    pages: { 'index.html': page('<h1>Home</h1>'), '404.html': siteTerms.applyToServedPage('<!doctype html><html><body><main>Not found</main></body></html>') },
+    pages: {
+      'index.html': page('<h1>Home</h1>'),
+      'about.html': page('<h1>About</h1>' + FANOUT_FIXTURE),
+      'privacy.html': page('<h1>Privacy notice</h1>'),
+      'disclaimer.html': page('<h1>Disclaimer</h1>'),
+      '404.html': siteTerms.applyToServedPage('<!doctype html><html><body><main>Not found</main></body></html>'),
+    },
     sitemap: '<urlset><url><loc>https://theindustryguides.com/terms</loc></url></urlset>',
   };
 }
@@ -147,6 +173,11 @@ function selfTest() {
     'a footer without the link': (s) => ({ ...s, pages: { ...s.pages, 'a.html': '<html><body><footer class="site-footer"><p>' + siteTerms.CRISIS_LINE_HTML + '</p></footer></body></html>' } }),
     'a footer without the 988 line': (s) => ({ ...s, pages: { ...s.pages, 'a.html': '<html><body><footer class="site-footer"><a href="/terms">Terms</a></footer></body></html>' } }),
     'a page with no footer': (s) => ({ ...s, pages: { ...s.pages, 'b.html': '<html><body><main>x</main></body></html>' } }),
+    'terms carries the fanout block': (s) => ({ ...s, terms: s.terms.replace('</main>', FANOUT_FIXTURE + '</main>') }),
+    'privacy carries the fanout block': (s) => ({ ...s, pages: { ...s.pages, 'privacy.html': s.pages['privacy.html'].replace('</main>', FANOUT_FIXTURE + '</main>') } }),
+    'disclaimer carries the fanout block': (s) => ({ ...s, pages: { ...s.pages, 'disclaimer.html': s.pages['disclaimer.html'].replace('</main>', FANOUT_FIXTURE + '</main>') } }),
+    'privacy page not built': (s) => { const pages = { ...s.pages }; delete pages['privacy.html']; return { ...s, pages }; },
+    'no page keeps the fanout block': (s) => ({ ...s, pages: { ...s.pages, 'about.html': s.pages['about.html'].replace(FANOUT_FIXTURE, '') } }),
   };
   const missed = [];
   let n = 0;

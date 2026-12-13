@@ -2076,6 +2076,8 @@ function exportFanoutArtifacts(entries){
       missing.push({ slug: entry.slug, reason: 'missing fanout object' });
       return;
     }
+    // Legal pages carry no search intents (scripts/lib/fanout.js LEGAL_PAGE_SLUGS).
+    if (fanout.page_family === 'legal') return;
     // Emit canonical vertical ids only (data/contracts/velocity_vertical_aliases.json):
     // pages carry source spellings (personal_injury, uscis) that the published
     // releases/fanout_query_clusters.<vertical>.json files used to repeat.
@@ -3369,7 +3371,8 @@ ${m}`;
   llmsFull.push('Each line is a published page and the queries it answers. Moved here from');
   llmsFull.push('llms.txt on 2026-10-25, where they were 7,021 of that file\'s 7,357 words.');
   fanoutEntries
-    .filter((entry) => admittedPublicRoutes.has(normalizeRoute(entry.slug)) && entry && entry.fanout && Array.isArray(entry.fanout.variants) && entry.fanout.variants.length)
+    // Legal pages answer no search queries (scripts/lib/fanout.js LEGAL_PAGE_SLUGS).
+    .filter((entry) => admittedPublicRoutes.has(normalizeRoute(entry.slug)) && entry && entry.fanout && entry.fanout.page_family !== 'legal' && Array.isArray(entry.fanout.variants) && entry.fanout.variants.length)
     .forEach((entry) => {
       llmsFull.push(`- ${siteBase}${entry.slug} answers: ${entry.fanout.variants.slice(0, 8).join(' | ')}`);
     });
