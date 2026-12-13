@@ -87,6 +87,8 @@ function copyFile(abs) {
   const dest = path.join(DIST, rel);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   if (rel === '_redirects') fs.writeFileSync(dest, require('./lib/search_rescue').deploymentRedirects(fs.readFileSync(abs, 'utf8')));
+  // Served pages pass through the lawyer-wording rewrite (scripts/lib/lawyer_wording.js, R-ADV-03).
+  else if (rel.endsWith('.html')) fs.writeFileSync(dest, require('./lib/lawyer_wording').neutralizeLawyerClaims(fs.readFileSync(abs, 'utf8')));
   else fs.copyFileSync(abs, dest);
 }
 function walk(dir, visitor) {
