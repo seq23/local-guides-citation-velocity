@@ -1,4 +1,5 @@
 'use strict';
+const siteTerms = require('./site_terms');
 /**
  * The theindustryguides.com homepage (owner-approved layout, 14 Oct 2026).
  *
@@ -144,9 +145,11 @@ const footer = (year) => `<footer class="site-footer uh-footer">
       <a href="/about">For providers</a>
       <a href="/disclaimer">Disclaimer</a>
       <a href="/privacy">Privacy</a>
+      <a href="/terms" data-terms-link="true">Terms</a>
       <!--email_off--><a href="mailto:hello@theindustryguides.com">Contact: hello@theindustryguides.com</a><!--/email_off-->
     </div>
     <p class="uh-wrap uh-byline muted small editorial-byline" data-editorial-byline="true">Published by <a href="/about">The Industry Guides Editorial Team</a>.</p>
+    ${siteTerms.FOOTER_CRISIS_UH_HTML}
   </footer>`;
 
 const STYLE = `<style data-umbrella-home-style="true">

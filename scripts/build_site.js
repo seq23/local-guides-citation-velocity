@@ -58,6 +58,7 @@ const { atomHowToSteps, schemaHowToSteps, atomToCitationArtifact, buildDirectAns
 const { softMin } = require('./lib/soft_limit');
 const { mergeSchema, networkSchemaNodes } = require('./lib/network_schema');
 const umbrellaHomepage = require('./lib/umbrella_homepage');
+const siteTerms = require('./lib/site_terms');
 const { applyAgentExactRepairsToPage } = require('./lib/agent_exact_repairs');
 const { fitTitle, fitDescription, factsFromBody } = require('./lib/search_snippet');
 const { restoreFrozenPages, applyFrozenMetadataToEntries, ensureFrozenInventoryEntries, normalizeRoute, mutableRouteSet, acceptedHtmlForRoute, loadRegistry: loadFrozenRegistry } = require('./lib/frozen_pages');
@@ -2648,6 +2649,10 @@ for (const [vertical, meta] of Object.entries(registry)) {
     `<h1 class="h1">Privacy</h1>
      <p class="muted">This site does not ask for personal details to read content. If analytics are enabled, they may collect basic usage data in aggregate.</p>`, siteBase));
 
+  // Terms of use: the same wording as the six guide sites (scripts/lib/site_terms.js).
+  { const tm = siteTerms.termsMeta();
+    pages.push(buildScaffoldPage(siteTerms.TERMS_SLUG, tm.title, tm.description, siteTerms.termsInnerHtml(), siteBase)); }
+
   // Load live JSON payloads
   const liveJsonFiles = fs.readdirSync(ACTIVE_CONTENT_DIR).filter(f=>f.endsWith('.json'));
   const payloads = liveJsonFiles.map(f=>({name:f, data:loadJson(path.join(ACTIVE_CONTENT_DIR,f))}));
@@ -3305,7 +3310,7 @@ ${m}`;
 
   // llms.txt (canonical routing + explicit answered-query mappings)
   const topPages = publicWritten
-    .filter(p=>p.slug !== '/privacy.html' && p.slug !== '/disclaimer.html')
+    .filter(p=>p.slug !== '/privacy.html' && p.slug !== '/disclaimer.html' && p.slug !== siteTerms.TERMS_SLUG)
     .slice(0, 20);
 
   const llms = [];

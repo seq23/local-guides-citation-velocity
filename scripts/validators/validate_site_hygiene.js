@@ -19,6 +19,7 @@
  *   registration       - every registered build step still runs in `npm run build`
  *   page_quality_slots - no 8-word window more than three times in one <main>, ratcheted
  *   zero_paid_llm      - no scheduled paid model call; $0-only routing; probes dispatch-only
+ *   site_terms         - /terms built and indexable, every served footer links it with the 988 line
  *   build_result_cache - the gate builds once per commit; the wrapper keeps its refusals
  * Pages: dist/ when present (what ships), else every admitted rendered page passed
  * through the installer in memory, so CI without a dist still proves the tags land.
@@ -301,6 +302,26 @@ else if (read(kf).trim() !== kf.replace(/\.txt$/, '')) fail('indexnow_key', `${k
     const pins = /github_write_retry: (\d+) behaviour pins pass/.exec(rt.stdout || '');
     if (rt.status !== 0 || !pins || Number(pins[1]) < Number(gw.min_behaviour_pins || 1)) fail('github_write_retry', `behaviour pins failed: ${((rt.stderr || '') + (rt.stdout || '')).trim().split('\n').slice(-6).join(' | ').slice(0, 600)}`);
     if (!r.failures.length && !proof.missed.length && rt.status === 0 && pins) console.log(`  github_write_retry: ${r.stats.workflows} workflows, ${r.stats.dispatch_sites} dispatch sites, no bare GitHub write; ${pins[1]} behaviour pins; ${proof.cases} negative proofs caught`);
+  }
+}
+
+// site_terms (counsel gap pass, 12 Dec 2026): /terms built, indexable, in a sitemap, every
+// clause by meaning, every served footer links it and carries the 988 line. Rules and hostile
+// fixtures in scripts/lib/site_terms_check.js, block in the registry. Reads dist/ (what ships),
+// else the served tree through the same publish pass; zero footers seen is a failure.
+{
+  const st = reg.site_terms;
+  if (!st) fail('site_terms', 'block missing from the registry');
+  else {
+    const { checkServed, selfTest } = require('../lib/site_terms_check.js');
+    const r = checkServed(ROOT);
+    for (const f of r.failures) fail('site_terms', f);
+    const proof = selfTest();
+    for (const m of proof.missed) fail('site_terms', `negative proof no longer caught: ${m}`);
+    const tt = require('child_process').spawnSync(process.execPath, [st.tests], { cwd: ROOT, encoding: 'utf8' });
+    const pins = /site_terms: (\d+) behaviour pins pass/.exec(tt.stdout || '');
+    if (tt.status !== 0 || !pins || Number(pins[1]) < Number(st.min_behaviour_pins || 1)) fail('site_terms', `behaviour pins failed: ${((tt.stderr || '') + (tt.stdout || '')).trim().split('\n').slice(-6).join(' | ').slice(0, 600)}`);
+    if (!r.failures.length && !proof.missed.length && pins) console.log(`  site_terms: /terms indexable, in the sitemap, all clauses; ${r.stats.footers}/${r.stats.pages} served footers (${r.source}) link it with the 988 line; ${pins[1]} behaviour pins; ${proof.cases} negative proofs caught`);
   }
 }
 
