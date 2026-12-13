@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const c = require('./lib/served_head_contract');
+const siteTerms = require('./lib/site_terms');
 
 function portfolioHosts() {
   // The guide domains this site routes to, from the registry that already names
@@ -53,14 +54,16 @@ function main() {
   let changed = 0;
   const governed = c.governedRoutes();
   if (!governed.size) { console.error('served-head-contract: no governed route read from data/page_families/velocity_page_specs.json; the cap exemption would reach nothing'); process.exit(1); }
-  const counts = { title_trimmed: 0, description_fitted: 0, social_added: 0, ownership_added: 0, links_capped: 0, links_hopped: 0, intake_tracked: 0, steps_ordered: 0, cap_exempt: 0 };
+  const counts = { title_trimmed: 0, description_fitted: 0, social_added: 0, ownership_added: 0, links_capped: 0, links_hopped: 0, intake_tracked: 0, steps_ordered: 0, cap_exempt: 0, terms_linked: 0 };
   for (const p of pages) {
     const before = fs.readFileSync(p, 'utf8');
     const beforeTitle = c.titleOf(before), beforeDesc = c.descOf(before);
     const route = routeFor(path.relative(outDir, p));
     const exemptFromCap = !c.isCappableRoute(route, governed);
     if (exemptFromCap) counts.cap_exempt += 1;
-    const after = c.applyAll(before, { portfolioHosts: hosts, org, exemptFromCap, route });
+    // The terms link and 988 line (scripts/lib/site_terms.js): most pages are frozen bytes.
+    const after = siteTerms.applyToServedPage(c.applyAll(before, { portfolioHosts: hosts, org, exemptFromCap, route }));
+    if (after.includes(siteTerms.FOOTER_TERMS_MARKER) && !before.includes(siteTerms.FOOTER_TERMS_MARKER)) counts.terms_linked += 1;
     if (after === before) continue;
     if (c.titleOf(after) !== beforeTitle) counts.title_trimmed += 1;
     if (c.descOf(after) !== beforeDesc) counts.description_fitted += 1;

@@ -7,6 +7,7 @@ function ensureMetaDescription(desc, title) {
 }
 
 'use strict';
+const siteTerms = require('./site_terms');
 
 const { renderCitationVelocityArtifacts } = require('./citation_velocity_artifacts');
 const { removeElements, stripTags: stripTagsOnly } = require('./html_text');
@@ -726,7 +727,8 @@ function renderInsightPageBody(item) {
 <footer class="site-footer" data-disclosure="editorial">
   <div class="container">
     <p class="muted">Educational information only. No endorsement or guarantee is made. Confirm current legal, medical, pricing, and eligibility details with the appropriate official source or qualified professional.</p>
-    <p class="muted small"><a href="/about">About</a> · <a href="/methodology">Methodology</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/privacy">Privacy</a></p>
+    <p class="muted small"><a href="/about">About</a> · <a href="/methodology">Methodology</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/privacy">Privacy</a> · <a href="/terms" data-terms-link="true">Terms</a></p>
+    ${siteTerms.FOOTER_CRISIS_HTML}
   </div>
 </footer>
 </body>
