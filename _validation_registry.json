@@ -1104,6 +1104,51 @@
       "enforce_no_source_mutation": true
     },
     {
+      "id": "served-cache-headers",
+      "title": "Every served HTML route and /assets/* gets one edge-cacheable Cache-Control",
+      "path": "scripts/validators/validate_served_cache_headers.js",
+      "command": "node scripts/validators/validate_served_cache_headers.js",
+      "status": "ACTIVE",
+      "severity": "HARD_FAIL",
+      "tier": "Tier 5",
+      "scope": "CONTAINER",
+      "profiles": [
+        "audit",
+        "core",
+        "local",
+        "postrelease",
+        "release",
+        "strict"
+      ],
+      "tags": [
+        "headers",
+        "edge-cache",
+        "delivery"
+      ],
+      "risk_prevented": "PR #343 shipped /terms without a _headers rule after the edge-cache half was cut from network-crawler-contract (a85ab317c8), leaving the site's newest page served as max-age=0, must-revalidate (excluded from the edge caching the zone rule exists to provide). Also prevents overlapping _headers patterns from joining duplicate Cache-Control headers on any served HTML route or /assets/*.",
+      "why_existing_checks_do_not_cover": "No active validator parses _headers against the served HTML tree; network-crawler-contract now enforces sameAs basis only and build_pages_dist.js checks only CSP tokens.",
+      "estimated_runtime_seconds": 1,
+      "timeout_seconds": 60,
+      "evidence_file": "artifacts/validation/served-cache-headers.json",
+      "failure_action": "add or deduplicate the route's Cache-Control rule in _headers and re-run",
+      "depends_on": [],
+      "requires_files": [
+        "_headers",
+        "data/content/page_admission_registry.json"
+      ],
+      "prepare_commands": [],
+      "prepare_produces_files": [],
+      "prepare_mutates_files": [],
+      "produces_files": [
+        "artifacts/validation/served-cache-headers.json"
+      ],
+      "mutates_files": [
+        "artifacts/validation/served-cache-headers.json"
+      ],
+      "enforce_no_source_mutation": true,
+      "hard_fail_basis": "public_route_integrity"
+    },
+    {
       "id": "no-conflict-markers",
       "title": "No tracked file carries a git conflict marker",
       "path": "scripts/validators/validate_no_conflict_markers.js",

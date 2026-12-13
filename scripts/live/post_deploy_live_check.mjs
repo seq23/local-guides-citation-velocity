@@ -30,9 +30,11 @@ async function get(url, { method = 'GET', redirect = 'manual' } = {}) {
   }
   const type = res.headers.get('content-type') || '';
   const location = res.headers.get('location') || '';
+  const cacheStatus = res.headers.get('cf-cache-status') || '';
+  const age = res.headers.get('age') || '';
   let text = '';
   if (method === 'GET') { try { text = await res.text(); } catch { text = ''; } }
-  return { status: res.status, type, location, text };
+  return { status: res.status, type, location, cacheStatus, age, text };
 }
 
 // 1. Crawl files answer 200 with the right content type and are not the SPA 404.
@@ -139,7 +141,63 @@ async function measuredRoutes() {
   notes.push(`${routes.length} sitemap route(s) answer 200 without a redirect`);
 }
 
-const steps = [crawlFiles, sitemapChildren, brandAssets, homepageHead, indexNowKey, measuredRoutes];
+// 7. Legal pages (/terms, /privacy, /disclaimer) carry no "Related search intents"
+// fanout block on the deployed origin, while /about still carries one (control).
+// Replaces the old one-line curl|grep -vc proof that returned 0 on empty output
+// and graded cached pre-merge copies inside the 3600s s-maxage window (PR #344).
+async function legalPagesCarryNoFanoutBlock() {
+  const legal = ['/terms', '/privacy', '/disclaimer'];
+  const bust = `livecheck=${Date.now()}`;
+  const missesBefore = misses.length;
+  const plainSummary = [];
+
+  for (const p of legal) {
+    const freshUrl = `${p}?${bust}`;
+    const fresh = await get(BASE + freshUrl);
+    if (fresh.error) {
+      miss(freshUrl, fresh.error);
+    } else if (fresh.status !== 200) {
+      miss(freshUrl, `status ${fresh.status}${fresh.location ? ` -> ${fresh.location}` : ''}`);
+    } else if (fresh.text.includes('data-fanout-block')) {
+      miss(freshUrl, 'carries data-fanout-block on cache-busted origin read');
+    }
+
+    const plain = await get(BASE + p);
+    const cacheTag = `${plain.cacheStatus || 'none'}${plain.age ? ` age=${plain.age}s` : ''}`;
+    if (plain.error) {
+      miss(p, plain.error);
+    } else if (plain.status !== 200) {
+      miss(p, `status ${plain.status}${plain.location ? ` -> ${plain.location}` : ''}`);
+    } else if (plain.text.includes('data-fanout-block')) {
+      const fromCache = /^(HIT|STALE|REVALIDATED|UPDATING)$/i.test(plain.cacheStatus);
+      if (!fromCache) {
+        miss(p, `carries data-fanout-block on uncached plain read (cf-cache-status=${cacheTag})`);
+      } else {
+        plainSummary.push(`${p}=${cacheTag} (stale copy still in TTL; origin clean)`);
+      }
+    } else {
+      plainSummary.push(`${p}=${cacheTag}`);
+    }
+  }
+
+  const controlUrl = `/about?${bust}`;
+  const control = await get(BASE + controlUrl);
+  if (control.error) {
+    miss(controlUrl, control.error);
+  } else if (control.status !== 200) {
+    miss(controlUrl, `status ${control.status}${control.location ? ` -> ${control.location}` : ''}`);
+  } else if (!control.text.includes('data-fanout-block')) {
+    miss(controlUrl, 'missing data-fanout-block control; legal-page exemption check would prove nothing');
+  }
+
+  if (misses.length === missesBefore) {
+    notes.push(
+      `legal pages (${legal.join(', ')}) answered 200 on cache-busted read with no data-fanout-block, /about carries one; plain cf-cache-status: ${plainSummary.join(', ')}`
+    );
+  }
+}
+
+const steps = [crawlFiles, sitemapChildren, brandAssets, homepageHead, indexNowKey, measuredRoutes, legalPagesCarryNoFanoutBlock];
 for (const step of steps) {
   try { await step(); } catch (e) { miss(step.name, `check threw: ${e.message}`); }
 }
@@ -155,4 +213,4 @@ if (misses.length) {
   for (const m of misses) console.error(`  -  ${m}`);
   process.exit(1);
 }
-console.log(`\npost-deploy live check PASS on ${HOST}: crawl files, child sitemaps, brand assets, homepage head and schema, IndexNow key, measured routes.`);
+console.log(`\npost-deploy live check PASS on ${HOST}: crawl files, child sitemaps, brand assets, homepage head and schema, IndexNow key, measured routes, legal pages.`);
