@@ -1,7 +1,7 @@
 {
   "schema_version": "3.0",
   "generated_from": "_validation_registry.json",
-  "registry_sha256": "99b950ea1c4855b3a992a204ddab8c814436f7957b1f8ba84c0a00236a49c856",
+  "registry_sha256": "c6c3496766f876b6a59653b30d4719b41651df8521e7e8bc33602c76d19c3220",
   "authority": "Generated executable projection. Edit _validation_registry.json, then run npm run validation:matrix.",
   "lineage_policy": {
     "authority": "_validation_registry.json is the executable source of truth for validation selection, dependency order, prerequisites, outputs, severity, and mutation boundaries.",
@@ -53,12 +53,12 @@
     "LOCAL_ONLY": "Requires deployed URL, browser runtime, credentials, or operator environment."
   },
   "counts": {
-    "total": 33,
-    "active": 28,
+    "total": 34,
+    "active": 29,
     "on_demand": 1,
     "retired": 4,
     "local_only": 1,
-    "hard_fail": 26,
+    "hard_fail": 27,
     "strong_warning": 3,
     "soft_warning": 0,
     "info": 4
@@ -81,6 +81,7 @@
         "publish-inventory",
         "rendered-output-shrink-guard",
         "served-head-contract",
+        "served-cache-headers",
         "no-conflict-markers",
         "validation-policy",
         "validation-registry",
@@ -110,6 +111,7 @@
         "network-crawler-contract",
         "preflight-velocity-integrity",
         "publish-inventory",
+        "served-cache-headers",
         "content-safety",
         "strategy-integrity-contract",
         "no-conflict-markers"
@@ -137,6 +139,7 @@
         "rendered-output-shrink-guard",
         "search-intelligence-safety",
         "served-head-contract",
+        "served-cache-headers",
         "no-conflict-markers",
         "validation-policy",
         "validation-registry",
@@ -173,6 +176,7 @@
         "network-crawler-contract",
         "preflight-velocity-integrity",
         "publish-inventory",
+        "served-cache-headers",
         "content-safety",
         "strategy-integrity-contract",
         "no-conflict-markers"
@@ -200,6 +204,7 @@
         "rendered-output-shrink-guard",
         "search-intelligence-safety",
         "served-head-contract",
+        "served-cache-headers",
         "no-conflict-markers",
         "validation-policy",
         "validation-registry",
@@ -236,6 +241,7 @@
         "network-crawler-contract",
         "preflight-velocity-integrity",
         "publish-inventory",
+        "served-cache-headers",
         "content-safety",
         "strategy-integrity-contract",
         "no-conflict-markers"
@@ -274,6 +280,7 @@
         "rendered-output-shrink-guard",
         "search-intelligence-safety",
         "served-head-contract",
+        "served-cache-headers",
         "no-conflict-markers",
         "validation-policy",
         "validation-registry",
@@ -310,6 +317,7 @@
         "network-crawler-contract",
         "preflight-velocity-integrity",
         "publish-inventory",
+        "served-cache-headers",
         "content-safety",
         "strategy-integrity-contract",
         "no-conflict-markers"
@@ -339,6 +347,7 @@
         "rendered-output-shrink-guard",
         "search-intelligence-safety",
         "served-head-contract",
+        "served-cache-headers",
         "no-conflict-markers",
         "validation-policy",
         "validation-registry",
@@ -375,6 +384,7 @@
         "network-crawler-contract",
         "preflight-velocity-integrity",
         "publish-inventory",
+        "served-cache-headers",
         "content-safety",
         "strategy-integrity-contract",
         "no-conflict-markers",
@@ -485,6 +495,7 @@
         "page-record-identity",
         "publish-inventory",
         "served-head-contract",
+        "served-cache-headers",
         "no-conflict-markers",
         "validation-policy",
         "validation-registry",
@@ -508,6 +519,7 @@
         "served-head-contract",
         "network-crawler-contract",
         "publish-inventory",
+        "served-cache-headers",
         "content-safety",
         "strategy-integrity-contract",
         "no-conflict-markers"
@@ -1248,6 +1260,44 @@
         ],
         "enforce_no_source_mutation": true,
         "risk_prevented": "Prevents protected-path repair, regulated factual auto-repair, cooldown bypass, rollback without provenance, and no-op repairs counted as applied.",
+        "default_behavior": "BLOCK_RELEASE",
+        "strict_behavior": "BLOCK_RELEASE",
+        "replacement_ids": [],
+        "retirement_reason": null
+      },
+      {
+        "id": "served-cache-headers",
+        "title": "Every served HTML route and /assets/* gets one edge-cacheable Cache-Control",
+        "status": "ACTIVE",
+        "severity": "HARD_FAIL",
+        "tier": "Tier 5",
+        "scope": "CONTAINER",
+        "profiles": [
+          "audit",
+          "core",
+          "local",
+          "postrelease",
+          "release",
+          "strict"
+        ],
+        "path": "scripts/validators/validate_served_cache_headers.js",
+        "command": "node scripts/validators/validate_served_cache_headers.js",
+        "depends_on": [],
+        "requires_files": [
+          "_headers",
+          "data/content/page_admission_registry.json"
+        ],
+        "prepare_commands": [],
+        "prepare_produces_files": [],
+        "prepare_mutates_files": [],
+        "produces_files": [
+          "artifacts/validation/served-cache-headers.json"
+        ],
+        "mutates_files": [
+          "artifacts/validation/served-cache-headers.json"
+        ],
+        "enforce_no_source_mutation": true,
+        "risk_prevented": "PR #343 shipped /terms without a _headers rule after the edge-cache half was cut from network-crawler-contract (a85ab317c8), leaving the site's newest page served as max-age=0, must-revalidate (excluded from the edge caching the zone rule exists to provide). Also prevents overlapping _headers patterns from joining duplicate Cache-Control headers on any served HTML route or /assets/*.",
         "default_behavior": "BLOCK_RELEASE",
         "strict_behavior": "BLOCK_RELEASE",
         "replacement_ids": [],
@@ -2957,6 +3007,44 @@
         ],
         "enforce_no_source_mutation": true,
         "risk_prevented": "Unexpected, quarantined, or missing routes could enter the release.",
+        "default_behavior": "BLOCK_RELEASE",
+        "strict_behavior": "BLOCK_RELEASE",
+        "replacement_ids": [],
+        "retirement_reason": null
+      },
+      {
+        "id": "served-cache-headers",
+        "title": "Every served HTML route and /assets/* gets one edge-cacheable Cache-Control",
+        "status": "ACTIVE",
+        "severity": "HARD_FAIL",
+        "tier": "Tier 5",
+        "scope": "CONTAINER",
+        "profiles": [
+          "audit",
+          "core",
+          "local",
+          "postrelease",
+          "release",
+          "strict"
+        ],
+        "path": "scripts/validators/validate_served_cache_headers.js",
+        "command": "node scripts/validators/validate_served_cache_headers.js",
+        "depends_on": [],
+        "requires_files": [
+          "_headers",
+          "data/content/page_admission_registry.json"
+        ],
+        "prepare_commands": [],
+        "prepare_produces_files": [],
+        "prepare_mutates_files": [],
+        "produces_files": [
+          "artifacts/validation/served-cache-headers.json"
+        ],
+        "mutates_files": [
+          "artifacts/validation/served-cache-headers.json"
+        ],
+        "enforce_no_source_mutation": true,
+        "risk_prevented": "PR #343 shipped /terms without a _headers rule after the edge-cache half was cut from network-crawler-contract (a85ab317c8), leaving the site's newest page served as max-age=0, must-revalidate (excluded from the edge caching the zone rule exists to provide). Also prevents overlapping _headers patterns from joining duplicate Cache-Control headers on any served HTML route or /assets/*.",
         "default_behavior": "BLOCK_RELEASE",
         "strict_behavior": "BLOCK_RELEASE",
         "replacement_ids": [],

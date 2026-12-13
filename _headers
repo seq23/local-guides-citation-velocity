@@ -16,7 +16,8 @@
 #   /*/                every directory route (hubs, guides, questions, atlas, ...)
 #   /insights/:slug    the extensionless insight pages
 #   /about ...         the extensionless root pages
-# validate_network_crawler_contract.js checks every served URL gets exactly one.
+# scripts/validators/validate_served_cache_headers.js (served-cache-headers) checks
+# that every served HTML route and /assets/* get exactly one Cache-Control rule.
 /
   Cache-Control: public, max-age=300, s-maxage=3600
 
@@ -36,6 +37,9 @@
   Cache-Control: public, max-age=300, s-maxage=3600
 
 /disclaimer
+  Cache-Control: public, max-age=300, s-maxage=3600
+
+/terms
   Cache-Control: public, max-age=300, s-maxage=3600
 
 /sitemap.xml
