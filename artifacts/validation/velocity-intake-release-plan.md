@@ -1,13 +1,13 @@
 # Velocity Intake Release Plan
 
 Status: **PASS**
-Release date: 2026-12-16
-Target publish units: 171
+Release date: 2026-12-22
+Target publish units: 173
 Selected units: 27
 Twin agent units: 27
 Social fallback units: 0
 Social fallback allowed: false
-Social fallback suppressed: 144
+Social fallback suppressed: 146
 Social fallback backlog depth (eligible, unreleased): 389
 Repair units: 12
 New page units: 15
