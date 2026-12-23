@@ -430,6 +430,70 @@ function hopPortfolioLinks(html, portfolioHosts) {
 }
 
 /**
+ * Links to our own other sites are rel="nofollow" (owner, 23 Dec 2026).
+ *
+ * Google's outbound-link guidance: nofollow is for a link you do not want read as
+ * your recommendation. The link stays visible and clickable, and every token it
+ * already carries (noopener, noreferrer, sponsored) stays. Links within this
+ * site and links to sites we do not own are not touched.
+ */
+let ownHostsCache = null;
+function ownNetworkHosts() {
+  if (ownHostsCache) return ownHostsCache;
+  const listed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'network', 'own_network_domains.json'), 'utf8')).domains;
+  const guides = (organizationNode().brand || []).map((b) => new URL(b.url).hostname);
+  ownHostsCache = [...new Set([...listed, ...guides].map((h) => h.toLowerCase().replace(/^www\./, '')))]
+    .filter((h) => h !== SITE_HOST);
+  if (!ownHostsCache.length) throw new Error('own-network domain list is empty; no link would be marked');
+  return ownHostsCache;
+}
+
+const REL_ATTR = /(\s)rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/i;
+
+/** null when the tag is not a link to one of our other sites, else its rel tokens. */
+function ownNetworkRel(attrs) {
+  const href = attrs.match(/(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/i);
+  if (!href) return null;
+  let u;
+  try { u = new URL(decodeEntities(href[1] ?? href[2] ?? href[3]).trim(), SITE_BASE); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+  if (!ownNetworkHosts().some((d) => host === d || host.endsWith(`.${d}`))) return null;
+  const rel = attrs.match(REL_ATTR);
+  return rel ? String(rel[2] ?? rel[3] ?? rel[4]).split(/\s+/).filter(Boolean) : [];
+}
+
+// Script and comment text is not markup a crawler follows, so it is never rewritten.
+const ANCHOR_OR_RAW = /(<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->)|<a\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+const isNofollow = (tokens) => tokens.some((t) => t.toLowerCase() === 'nofollow');
+
+function markOwnNetworkLinks(html) {
+  return html.replace(ANCHOR_OR_RAW, (whole, raw, attrs) => {
+    if (raw) return whole;
+    const tokens = ownNetworkRel(attrs);
+    if (!tokens || isNofollow(tokens)) return whole;
+    const value = [...tokens, 'nofollow'].join(' ');
+    return REL_ATTR.test(attrs)
+      ? `<a${attrs.replace(REL_ATTR, (m, space) => `${space}rel="${value}"`)}>`
+      : `<a rel="${value}"${attrs}>`;
+  });
+}
+
+/** Every link to one of our other sites, and the ones a crawler would still follow. */
+function ownNetworkLinks(html) {
+  const all = [];
+  const followed = [];
+  for (const m of html.matchAll(ANCHOR_OR_RAW)) {
+    if (m[1]) continue;
+    const tokens = ownNetworkRel(m[2]);
+    if (!tokens) continue;
+    all.push(m[0]);
+    if (!isNofollow(tokens)) followed.push(m[0]);
+  }
+  return { all, followed };
+}
+
+/**
  * Where the cap applies, and why it is not everywhere.
  *
  * This repository's architecture is to route a reader to a canonical
@@ -654,6 +718,8 @@ function applyAll(html, { portfolioHosts = [], org = null, exemptFromCap = false
     ? hopPortfolioLinks(out, portfolioHosts)
     : capPortfolioLinks(out, portfolioHosts, { exempt: exemptFromCap, perUrl: isMultiTargetRoute(route) });
   out = ensureOrderedSteps(out);
+  // Last: every pass above may add or rewrite a link.
+  out = markOwnNetworkLinks(out);
   return out;
 }
 
@@ -663,5 +729,5 @@ module.exports = {
   MIN_TITLE_CHARS, MAX_TITLE_CHARS, MIN_DESCRIPTION_CHARS, MAX_DESCRIPTION_CHARS,
   repairSourceUrls, titleOf, descOf, canonicalOf, bodyOf, decodeEntities,
   normalizeSnippet, ensureSocialTags, consolidateOrganization, ensureOwnershipDisclosure,
-  capPortfolioLinks, stampIntakeTracking, preferredLinkPerHost, INTAKE_PATH, governedRoutes, isGovernedRoute, isCappableRoute, isSeniorLivingRoute, hopPortfolioLinks, hopHref, unhopHref, HOP_PATH, SENIOR_FAMILY, seniorLivingRoutes, MULTI_TARGET_ROUTES, isMultiTargetRoute, ensureOrderedSteps, howToStepsFrom, STEPS_MARKER, organizationNode, ensureOurGuidesSection, ourGuidesHtml, OUR_GUIDES_MARKER, applyAll
+  capPortfolioLinks, stampIntakeTracking, preferredLinkPerHost, INTAKE_PATH, governedRoutes, isGovernedRoute, isCappableRoute, isSeniorLivingRoute, hopPortfolioLinks, hopHref, unhopHref, HOP_PATH, SENIOR_FAMILY, seniorLivingRoutes, MULTI_TARGET_ROUTES, isMultiTargetRoute, ensureOrderedSteps, howToStepsFrom, STEPS_MARKER, organizationNode, ensureOurGuidesSection, ourGuidesHtml, OUR_GUIDES_MARKER, markOwnNetworkLinks, ownNetworkLinks, ownNetworkHosts, applyAll
 };

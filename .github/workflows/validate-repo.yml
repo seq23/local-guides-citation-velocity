@@ -89,6 +89,9 @@ jobs:
       - name: Terms of use page, footer link and 988 line (counsel gap pass)
         if: matrix.shard == 1
         run: node scripts/tests/test_site_terms.js
+      - name: Links to our own other sites are nofollow, outside links untouched
+        if: matrix.shard == 1
+        run: node --test scripts/tests/test_own_network_nofollow.js
       - name: Velocity preflight checks served pages, hub links and staged/live
         if: matrix.shard == 1
         run: node --test scripts/tests/test_preflight_velocity_integrity.js
