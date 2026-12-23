@@ -902,7 +902,8 @@ function providerDestination(canonHome){
  * anchor this function writes, and only to an origin the page is allowed to
  * route to (its own canonical site). Anything else throws before a byte is
  * written: a guide that silently loses a link, or links off-network, fails the
- * build instead of shipping. Links are followed (no rel=nofollow/sponsored).
+ * build instead of shipping. A link to another site we own is served
+ * rel="nofollow" (markOwnNetworkLinks, scripts/lib/served_head_contract.js).
  */
 /**
  * Pick a page's visible fan-out questions: round-robin across localities (then
