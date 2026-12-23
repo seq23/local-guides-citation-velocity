@@ -265,6 +265,7 @@ const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/sit
 const LEAD_CONTACT = 'hello@theindustryguides.com';
 export const LEAD_LIMITS_PER_IP = 6;
 export const LEAD_LIMITS_DAILY = 150;
+const KV_RETRY_MS = 1100;
 
 async function dayHash(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -292,11 +293,13 @@ async function guardLead(req, env, body) {
     return { ok: false, status: 503, body: { ok: false, error: 'bot_check_unavailable', message: `Please try again in a minute, or email ${LEAD_CONTACT}.` } };
   }
   if (!verdict || verdict.success !== true) return { ok: false, status: 403, body: { ok: false, error: 'bot_check', message: retry } };
+  // The limit must hold while its store is down: a count that cannot be read or
+  // recorded refuses the request, and the visitor is told where to email.
   const kv = env.LEAD_LIMITS;
-  const noop = async () => {};
+  const unavailable = { ok: false, status: 503, headers: { 'retry-after': '60' }, body: { ok: false, error: 'limit_unavailable', message: `The form is unavailable right now. Please try again in a minute, or email ${LEAD_CONTACT}.` } };
   if (!kv || typeof kv.get !== 'function') {
-    console.error('LEAD_LIMITS_UNBOUND request-assistance: no LEAD_LIMITS KV binding; per-IP and daily limits are off (Turnstile still gates).');
-    return { ok: true, count: noop };
+    console.error('NAMED STOP [LEAD_LIMITS_UNBOUND] request-assistance: no LEAD_LIMITS KV binding on this Pages project; lead posts are refused until it is bound (wrangler.toml).');
+    return unavailable;
   }
   const d = new Date().toISOString().slice(0, 10);
   let host = 'unknown';
@@ -309,20 +312,24 @@ async function guardLead(req, env, body) {
       if (dayN >= LEAD_LIMITS_DAILY) console.error(`request-assistance: daily ceiling ${LEAD_LIMITS_DAILY} reached on ${host}`);
       return { ok: false, status: 429, headers: { 'retry-after': '3600' }, body: { ok: false, error: 'rate_limited', message: `Too many requests from here today. Please email ${LEAD_CONTACT} and we will help you directly.` } };
     }
-    let counted = false;
+    // KV refuses a second write to one key inside a second, so one refused write
+    // is retried after that window before the request is turned away.
     const count = async () => {
-      if (counted) return;
-      counted = true;
-      try {
-        await Promise.all([kv.put(ipKey, String(ipN + 1), { expirationTtl: 172800 }), kv.put(dayKey, String(dayN + 1), { expirationTtl: 172800 })]);
-      } catch (err) {
-        console.error('request-assistance: LEAD_LIMITS write failed', String((err && err.message) || err));
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        try {
+          await Promise.all([kv.put(ipKey, String(ipN + 1), { expirationTtl: 172800 }), kv.put(dayKey, String(dayN + 1), { expirationTtl: 172800 })]);
+          return true;
+        } catch (err) {
+          console.error('request-assistance: LEAD_LIMITS write failed', String((err && err.message) || err));
+          if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, KV_RETRY_MS));
+        }
       }
+      return false;
     };
-    return { ok: true, count };
+    return { ok: true, count, unavailable };
   } catch (err) {
     console.error('request-assistance: LEAD_LIMITS read failed', String((err && err.message) || err));
-    return { ok: true, count: noop };
+    return unavailable;
   }
 }
 
@@ -395,7 +402,10 @@ export async function onRequestPost(context) {
       return json({ ok: true });
     }
 
-    await guard.count();
+    if (!(await guard.count())) {
+      const down = guard.unavailable;
+      return json(down.body, { status: down.status, headers: down.headers });
+    }
 
     const record = {
       provider_type,
