@@ -29,6 +29,7 @@ const BASE_ENV = {
   LOCAL_GUIDES_TURNSTILE_SECRET_KEY: 'turnstile-fixture-secret'
 };
 
+function kvFake() { const m = new Map(); return { m, async get(k) { return m.has(k) ? m.get(k) : null; }, async put(k, v) { m.set(k, String(v)); } }; }
 async function submit(email, env) {
   const calls = [];
   const logs = [];
@@ -48,7 +49,7 @@ async function submit(email, env) {
       headers: { 'content-type': 'application/json', 'x-turnstile-token': 'turnstile-pass-fixture' },
       body: JSON.stringify({ provider_type: 'Dentist (Cosmetic, Implant, or General Care)', email, consent: 'yes' })
     });
-    const res = await onRequestPost({ request, env: { ...BASE_ENV, ...env } });
+    const res = await onRequestPost({ request, env: { ...BASE_ENV, LEAD_LIMITS: kvFake(), ...env } });
     return { status: res.status, body: await res.json(), calls, logs };
   } finally {
     globalThis.fetch = realFetch;
@@ -99,7 +100,6 @@ console.log(`blocked-lead-domains: ${n} cases passed`);
 // this file is the endpoint's behaviour test.
 const { LEAD_LIMITS_PER_IP, LEAD_LIMITS_DAILY } = await import(pathToFileURL(copy).href);
 const PASS = 'turnstile-pass-fixture';
-function kvFake() { const m = new Map(); return { m, async get(k) { return m.has(k) ? m.get(k) : null; }, async put(k, v) { m.set(k, String(v)); } }; }
 async function gated({ token = PASS, env = {}, ip = '203.0.113.7', host = 'theindustryguides.com', body = { provider_type: 'Dentist (Cosmetic, Implant, or General Care)', email: 'a@fine.test', consent: 'yes' } } = {}) {
   const calls = [];
   const realFetch = globalThis.fetch;
@@ -117,7 +117,7 @@ async function gated({ token = PASS, env = {}, ip = '203.0.113.7', host = 'thein
   try {
     const headers = { 'content-type': 'application/json', 'cf-connecting-ip': ip };
     if (token !== null) headers['x-turnstile-token'] = token;
-    const res = await onRequestPost({ request: new Request(`https://${host}/api/request-assistance`, { method: 'POST', headers, body: JSON.stringify(body) }), env: { ...BASE_ENV, ...env } });
+    const res = await onRequestPost({ request: new Request(`https://${host}/api/request-assistance`, { method: 'POST', headers, body: JSON.stringify(body) }), env: { ...BASE_ENV, LEAD_LIMITS: kvFake(), ...env } });
     return { status: res.status, body: await res.json(), calls };
   } finally {
     globalThis.fetch = realFetch;
@@ -150,5 +150,25 @@ const kv3 = kvFake();
 await kv3.put(`day:request-assistance:theindustryguides.com:${new Date().toISOString().slice(0, 10)}`, String(LEAD_LIMITS_DAILY));
 const ceiling = await gated({ env: { LEAD_LIMITS: kv3 }, ip: '192.0.2.44' });
 assert.equal(ceiling.status, 429, 'per-site daily ceiling -> 429'); assert.equal(ceiling.calls.length, 0); g += 1;
-if (g !== 9) throw new Error('lead-gate: cases did not all run');
+
+// A limit store that is missing or failing refuses; nothing is stored or sent.
+const down = async () => { throw new Error('KV unavailable'); };
+for (const [name, store] of [['no binding', undefined], ['read fails', { ...kvFake(), get: down }], ['every write fails', { ...kvFake(), put: down }]]) {
+  const r = await gated({ env: { LEAD_LIMITS: store } });
+  assert.equal(r.status, 503, `${name}: refused`);
+  assert.equal(r.body.error, 'limit_unavailable', `${name}: error code`);
+  assert.match(r.body.message, /hello@theindustryguides\.com/, `${name}: says where to email`);
+  assert.equal(r.calls.length, 0, `${name}: nothing stored or sent`);
+  g += 1;
+}
+// One refused write (two posts inside a second, a double tap) is retried, not refused.
+const kv4 = kvFake();
+let refusals = 1;
+const busy = { ...kv4, put: async (k, v) => { if (refusals > 0) { refusals -= 1; throw new Error('429 Too Many Requests'); } return kv4.put(k, v); } };
+const retried = await gated({ env: { LEAD_LIMITS: busy } });
+assert.equal(retried.status, 200, 'a single refused write is retried');
+assert.equal(retried.body.storage, 'airtable');
+assert.deepEqual([...kv4.m.values()], ['1', '1'], 'and the request is counted');
+g += 1;
+if (g !== 13) throw new Error('lead-gate: cases did not all run');
 console.log(`lead-gate: ${g} cases passed`);
