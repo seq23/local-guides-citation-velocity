@@ -464,7 +464,7 @@ function ownNetworkRel(attrs) {
 }
 
 // Script and comment text is not markup a crawler follows, so it is never rewritten.
-const ANCHOR_OR_RAW = /(<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->)|<a\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+const ANCHOR_OR_RAW = /(<script\b[\s\S]*?<\/script\b[^>]*>|<!--[\s\S]*?--!?>)|<a\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
 const isNofollow = (tokens) => tokens.some((t) => t.toLowerCase() === 'nofollow');
 
 function markOwnNetworkLinks(html) {

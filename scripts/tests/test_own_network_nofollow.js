@@ -33,6 +33,7 @@ test('outside links, same-site links, look-alike hosts and script text are byte-
     '<a href="https://dentistryguides.com.example.org/">look-alike</a>',
     '<a href="mailto:info@dentistryguides.com">mail</a>',
     '<script>var s = \'<a href="https://dentistryguides.com/">x</a>\';</script>',
+    '<script>var t = \'<a href="https://dentistryguides.com/">y</a>\';</script >',
   ].join('');
   assert.strictEqual(c.markOwnNetworkLinks(html), html);
 });
