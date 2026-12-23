@@ -80,14 +80,16 @@ function main() {
     fs.writeFileSync(p, after);
     changed += 1;
   }
+  // First: a followed link between our own sites is the worst failure, so it is
+  // the one the run names when several checks would stop it.
+  if (followedPages.length) {
+    console.error(`served-head-contract: ${followedPages.length} page(s) still link one of our other sites without rel="nofollow":\n${followedPages.slice(0, 5).join('\n')}`);
+    process.exit(1);
+  }
   // The senior-living guides are capped by the hop; a run that hopped none of them
   // left g3 failing on all eight while reporting success.
   if (c.seniorLivingRoutes().size && !counts.links_hopped) {
     console.error('served-head-contract: no senior-living guide had its extra portfolio links routed through /go/; the g3 cap reached none of them');
-    process.exit(1);
-  }
-  if (followedPages.length) {
-    console.error(`served-head-contract: ${followedPages.length} page(s) still link one of our other sites without rel="nofollow":\n${followedPages.slice(0, 5).join('\n')}`);
     process.exit(1);
   }
   if (!counts.own_links) {
