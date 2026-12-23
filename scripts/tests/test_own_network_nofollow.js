@@ -95,5 +95,23 @@ test('the build pass rewrites dist/ and every own-network link there is nofollow
   });
   assert.strictEqual(broken.status, 1, 'the build passed a followed own-network link');
   assert.match(broken.stderr, /without rel="nofollow"/);
+  // A run that sees no own-network link at all has checked nothing: it must stop too.
+  write(senior, page(two));
+  const blind = path.join(out, 'blind.js');
+  fs.writeFileSync(blind, `require(${JSON.stringify(path.join(ROOT, 'scripts', 'lib', 'served_head_contract.js'))}).ownNetworkLinks = () => ({ all: [], followed: [] });`);
+  const inert = cp.spawnSync(process.execPath, ['-r', blind, path.join(ROOT, 'scripts', 'install_served_head_contract.js')], {
+    env: { ...process.env, PAGES_OUT_DIR: out }, encoding: 'utf8',
+  });
+  assert.strictEqual(inert.status, 1, 'the build passed with no own-network link inspected');
+  assert.match(inert.stderr, /inspected nothing/);
+  // An empty domain list would mark nothing: the build must stop and say why.
+  write(senior, page(two));
+  const empty = path.join(out, 'empty.js');
+  fs.writeFileSync(empty, `const fs = require('fs'); const real = fs.readFileSync; fs.readFileSync = (file, ...rest) => (String(file).endsWith('own_network_domains.json') ? '{"domains":[]}' : real(file, ...rest));`);
+  const listless = cp.spawnSync(process.execPath, ['-r', empty, path.join(ROOT, 'scripts', 'install_served_head_contract.js')], {
+    env: { ...process.env, PAGES_OUT_DIR: out }, encoding: 'utf8',
+  });
+  assert.notStrictEqual(listless.status, 0, 'the build passed with an empty own-network domain list');
+  assert.match(listless.stderr, /own-network domain list is empty/);
   fs.rmSync(out, { recursive: true, force: true });
 });
