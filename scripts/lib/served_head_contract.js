@@ -441,8 +441,7 @@ let ownHostsCache = null;
 function ownNetworkHosts() {
   if (ownHostsCache) return ownHostsCache;
   const listed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'network', 'own_network_domains.json'), 'utf8')).domains;
-  const guides = (organizationNode().brand || []).map((b) => new URL(b.url).hostname);
-  ownHostsCache = [...new Set([...listed, ...guides].map((h) => h.toLowerCase().replace(/^www\./, '')))]
+  ownHostsCache = [...new Set(listed.map((h) => h.toLowerCase().replace(/^www\./, '')))]
     .filter((h) => h !== SITE_HOST);
   if (!ownHostsCache.length) throw new Error('own-network domain list is empty; no link would be marked');
   return ownHostsCache;

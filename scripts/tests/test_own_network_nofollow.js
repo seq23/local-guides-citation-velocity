@@ -85,10 +85,11 @@ test('the build pass rewrites dist/ and every own-network link there is nofollow
   assert.match(html, /<a href="https:\/\/www\.hrsa\.gov\/" rel="noopener">HRSA<\/a>/);
   assert.deepStrictEqual(c.ownNetworkLinks(html).followed, []);
 
-  // The same pass with the rewrite switched off: the build must stop.
+  // The same pass with the marking undone, so nothing else is wrong: the build must stop.
+  write(senior, page(two));
   write('dentistry/free-dental-clinics', page('<a href="https://dentistryguides.com/clinics/">clinics</a>'));
-  const stub = path.join(out, 'no-rewrite.js');
-  fs.writeFileSync(stub, `require(${JSON.stringify(path.join(ROOT, 'scripts', 'lib', 'served_head_contract.js'))}).applyAll = (html) => html;`);
+  const stub = path.join(out, 'unmark.js');
+  fs.writeFileSync(stub, `const m = require(${JSON.stringify(path.join(ROOT, 'scripts', 'lib', 'served_head_contract.js'))}); const real = m.applyAll; m.applyAll = (html, opts) => real(html, opts).replace(/ rel="nofollow"/g, '');`);
   const broken = cp.spawnSync(process.execPath, ['-r', stub, path.join(ROOT, 'scripts', 'install_served_head_contract.js')], {
     env: { ...process.env, PAGES_OUT_DIR: out }, encoding: 'utf8',
   });
