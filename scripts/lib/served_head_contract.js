@@ -398,7 +398,8 @@ function capPortfolioLinks(html, portfolioHosts, { exempt = false, perUrl = fals
  * wants four intake CTAs, the directory home, the topic guide, a city page and a
  * closing CTA, each one click from the reader. capPortfolioLinks would turn all but
  * one into in-page jumps and break that. Here the kept anchor (the attributed intake,
- * from preferredLinkPerHost) stays a direct, followed link, and every other portfolio
+ * from preferredLinkPerHost) stays a direct link (rel="nofollow" like every link between our own sites,
+ * owner 24 Dec 2026), and every other portfolio
  * anchor goes to /go/?to=<url> (functions/go/index.js: a 302 to the same URL, only to
  * canonical hosts, noindex), marked rel="nofollow". The reader's click lands on the
  * same page as before; the page carries one outbound anchor to the host, not twenty.
