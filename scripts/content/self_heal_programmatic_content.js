@@ -67,63 +67,12 @@ const FAMILY={
  }
 };
 
-const OPENERS=[
- 'For {state}, begin with {authority}; it is the correct authority path for this page’s decision.',
- 'The defensible starting point in {state} is {authority}, not an undated national summary.',
- 'A current {state} answer starts at {authority} and then narrows to the exact facts, date, and service involved.',
- 'Use {authority} as the first verification layer for {state}, then document what you checked and when.',
- 'Before relying on a {state} summary, confirm the issue through {authority}.',
- 'The controlling verification path for {state} runs through {authority}; screenshots and blog charts are secondary.',
- 'In {state}, verify the rule or credential through {authority} before comparing providers or acting.',
- 'Treat {authority} as the source-of-record pathway for this {state} question.'
-];
-const MIDDLES=[
- 'Then confirm {focus}.',
- 'Your written comparison should cover {focus}.',
- 'The practical review is incomplete until it addresses {focus}.',
- 'Record the source date and verify {focus}.',
- 'Use the source to separate general guidance from {focus}.',
- 'A provider-facing checklist should test {focus}.',
- 'The source review should produce a dated note covering {focus}.',
- 'Do not advance until the evidence file covers {focus}.'
-];
-const CLOSERS=[
- 'If the rule or provider fit remains unclear, use Find a Provider for the nearest canonical next step.',
- 'After the source check, Find a Provider routes you to the relevant local directory or service path.',
- 'Use Find a Provider only after the authority check so the next conversation starts with the right questions.',
- 'The provider CTA is the next step, not a substitute for verifying the governing source.',
- 'When facts or timing could change the answer, take the source record to a qualified provider.',
- 'Find a Provider routes to the canonical destination for current local options and verification.',
- 'Do not rely on the summary alone; verify first, then use Find a Provider.',
- 'The final action is a provider search informed by the source record, not an unsourced recommendation.'
-];
+// One written answer per family and question. The old opener/middle/closer
+// assembly read as template filler (Search Readiness q1, 24 Dec 2026).
+const WRITTEN=require('../../data/content/state_family_answers.json');
 
 function format(template,state,conf){return template.replaceAll('{state}',state.name).replaceAll('{authority}',conf.authority.replaceAll('{state}',state.name)).replaceAll('{focus}',conf.focus);}
-function answerFor(page,conf,q,index){
- const key=`${page.page_family}|${page.state.abbreviation}|${index}`;
- return [`For “${q},”`,format(pick(OPENERS,key,index),page.state,conf),format(pick(MIDDLES,key,index+7),page.state,conf),pick(CLOSERS,key,index+13)].join(' ');
-}
-function checklistFor(page,conf,index){
- const st=page.state.name;
- const sourceStep=format(conf.selector,page.state,conf);
- const options=[
-  [`Name the exact ${st} decision and the date that could change it.`,sourceStep,`Save the source URL, page title, and review date in your notes.`,`Compare provider scope and written terms before using Find a Provider.`],
-  [`Write the ${st} question in one sentence.`,sourceStep,`Check the exception, eligibility category, or license status that applies.`,`Route to the canonical provider destination with the verified facts in hand.`],
-  [`Identify the person, service, and jurisdiction involved in ${st}.`,sourceStep,`Separate federal rules from ${st}-specific rules.`,`Ask the provider to explain any conflict in writing.`],
-  [`Record the event date and the decision deadline for the ${st} issue.`,sourceStep,`Capture the operative rule, not merely a search-result snippet.`,`Use Find a Provider if interpretation or application remains uncertain.`]
- ];
- return pick(options,`${page.slug}|${index}`);
-}
-function redFlags(page,index){
- const st=page.state.name;
- const options=[
-  [`A ${st} claim with no source date`,`A provider who will not identify the governing authority`,`A price, deadline, or eligibility statement presented as universal`],
-  [`A generic fifty-state chart replacing ${st} primary material`,`No license or designation verification`,`Pressure to act before written terms are supplied`],
-  [`An authority link that does not identify ${st} or the topic`,`A summary that hides exceptions`,`A provider answer that changes when you ask for documentation`],
-  [`A stale screenshot used as the only evidence`,`No distinction between federal and ${st} requirements`,`A recommendation based only on advertising position`]
- ];
- return pick(options,`${page.page_family}|${index}|${page.state.abbreviation}`);
-}
+const written=(page,text)=>text.replaceAll('{state}',page.state.name);
 function artifactFor(page,conf){
  const rows=[
   ['Authority path',format(conf.authority,page.state,conf),format(conf.selector,page.state,conf)],
@@ -163,20 +112,22 @@ for(const page of payload.pages){
  page.source_records=[...conf.sources];
  const resolvedAuthority=authorityResolution(page,conf);
  page.state_authority={...resolvedAuthority,selection_instruction:format(conf.selector,page.state,conf),reviewed_at:DATE,recheck_policy:'Recheck before each substantive release and at least every 90 days.',direct_state_authority:resolvedAuthority.resolution_type.startsWith('DIRECT_')};
- page.description=`${page.title}: verify the ${page.state.name} authority path, document the current rule or credential, compare written provider terms, and continue through Find a Provider only after the evidence check.`;
+ page.description=written(page,WRITTEN[page.page_family].description);
  page.dated_primary_fact=sourceFact(page,conf);
  page.sections=conf.questions.map((q,index)=>{
   const question=format(q,page.state,conf);
-  const answer=answerFor(page,conf,question,index);
-  const checklist=checklistFor(page,conf,index);
-  const red_flags=redFlags(page,index);
-  const section={q:question,visible_q:question,a:answer,checklist,red_flags,date_modified:DATE};
-  section.content_atom=deriveContentAtom(section,{sourceRoute:`${page.slug}#faq-${index+1}`,title:question});
+  const answer=written(page,WRITTEN[page.page_family].answers[index]);
+  // The atom is derived from the family's verification steps; the page prints
+  // no per-question checklist, which repeated the same lines five times.
+  const steps={checklist:[format(conf.selector,page.state,conf),`Confirm ${conf.focus}.`],red_flags:[]};
+  const section={q:question,visible_q:question,a:answer,checklist:[],red_flags:[],date_modified:DATE};
+  section.content_atom=deriveContentAtom({...section,...steps},{sourceRoute:`${page.slug}#faq-${index+1}`,title:question});
   section.content_atom.source_basis={method:'state_authority_evidence_map',source_route:`${page.slug}#faq-${index+1}`,source_fields:['state_authority','source_records','dated_primary_fact','sections'],factual_claim_scope:'State-specific authority routing, evidence capture, and provider-selection questions. No unsupported numeric or legal conclusion.'};
   return section;
  });
  page.citation_velocity_artifacts=artifactFor(page,conf);
- const framework={title:`${page.state.name} ${page.page_family.replaceAll('-',' ')} Verification Protocol`,checklist:[format(conf.selector,page.state,conf),`Confirm ${conf.focus}.`,`Record the operative source, review date, and any exception.`,`Use Find a Provider for the local next step.`],red_flags:redFlags(page,9)};
+ const redFlags=[`A ${page.state.name} claim with no source date`,`A provider who will not identify the governing authority`,`A price, deadline, or eligibility statement presented as universal`];
+ const framework={title:`${page.state.name} ${page.page_family.replaceAll('-',' ')} Verification Protocol`,checklist:[format(conf.selector,page.state,conf),`Confirm ${conf.focus}.`,`Record the operative source, review date, and any exception.`,`Use Find a Provider for the local next step.`],red_flags:redFlags};
  page.content_atom=deriveContentAtom(framework,{sourceRoute:page.slug,title:page.title});
  page.content_atom.source_basis={method:'state_authority_evidence_map',source_route:page.slug,source_fields:['state_authority','source_records','dated_primary_fact','citation_velocity_artifacts','sections'],factual_claim_scope:'State-specific authority routing and decision framework; unsupported conclusions are prohibited.'};
  page.date_modified=DATE;

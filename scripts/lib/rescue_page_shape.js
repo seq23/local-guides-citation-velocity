@@ -125,9 +125,43 @@ function withOpeningDefinition(html, route) {
   return html.replace(h1[0], `${h1[0]}${paragraph}`);
 }
 
+/**
+ * H2 labels as the questions people ask. Separate from shape() so it also runs on a
+ * page whose shape is already current: it changes heading text only, where a
+ * re-shape re-folds the whole page and dropped five blocks from /trt/.
+ */
+function questionHeadings(html) {
+  return html.replace(/<h2([^>]*)>([^<]+)<\/h2>/g, (all, attrs, text) => {
+    const names = { 'Primary sources': 'Which sources support this guide?', 'Related guides': 'What should I read next?', 'Decision checklist': 'What should I check before deciding?', 'Red flags': 'Which warning signs should I check?', 'Decision questions': 'What questions should I ask?', 'Verify the rule before acting': 'How can I verify the rule before acting?', 'What this page recommends': 'What does this page recommend?', 'Related decision paths people also use': 'Which related decisions should I consider?', 'Where this question fits': 'How does this question fit the wider topic?', 'Related questions in this cluster': 'What related questions should I ask?', 'Next questions people ask': 'What should I ask next?', 'Quick checklist': 'What should I check?', 'Red flags to watch': 'Which warning signs should I watch for?', 'Canonical route': 'Where is the full guide for this topic?', 'Use the official guide for local next steps': 'Where do I go for local next steps?', 'Find provider': 'How do I find a provider?', 'Provider call script (simple)': 'What should I say when I call a provider?', 'Questions to ask any provider before booking': 'Which questions should I ask a provider before booking?' };
+    let heading = text.trim();
+    // A heading that is already a question is the question. "What should I know
+    // about direct Answer: how long until TRT works?" wrapped a query that asked
+    // itself, and the wrapper was the most repeated 8-word window left on /trt/
+    // (Search Readiness q1, 10 Nov 2026). Unwrapped here, including on pages an
+    // earlier revision already wrapped, so the pass stays idempotent.
+    const wrapped = heading.match(/^What should I know about (.+?)\?$/);
+    const inner = (wrapped ? wrapped[1] : heading).replace(/^direct answer:\s*/i, '').trim();
+    // A label that opens like a question but is not one.
+    if (/^what this answer is based on\??$/i.test(inner)) return `<h2${attrs}>What is this answer based on?</h2>`;
+    if (QUESTION_START.test(inner)) {
+      const asked = `${inner.charAt(0).toUpperCase()}${inner.slice(1).replace(/[?.!:\s]+$/, '')}?`;
+      return asked === heading ? all : `<h2${attrs}>${asked}</h2>`;
+    }
+    // A label with no written question stays a label. Wrapping it in "What should
+    // I know about ...?" shipped "What should I know about use the official guide
+    // for local next steps?" (Search Readiness q1, 24 Dec 2026); pages an earlier
+    // revision wrapped are unwrapped here.
+    if (['Quick answer', 'Frequently asked questions'].includes(heading) || heading.endsWith('?') && !wrapped) return all;
+    heading = inner.charAt(0).toUpperCase() + inner.slice(1) || heading;
+    const provider = heading.match(/^Find an? (.+) provider$/);
+    const question = names[heading] || (provider ? `How do I find a ${provider[1]} provider?` : heading.includes('Evidence-to-Action') ? 'How can I apply this decision framework?' : heading.startsWith('Whether ') ? `How do I know ${heading.charAt(0).toLowerCase()}${heading.slice(1)}?` : heading);
+    return `<h2${attrs}>${question}</h2>`;
+  });
+}
+
 function shape(html, { route, description, date, published, title }) {
   const inputHash = require('crypto').createHash('sha256').update(JSON.stringify({ route, description, date, published, title, revision: 28, opening: openings[route] })).digest('hex');
-  if (html.includes(`data-search-rescue-input="${inputHash}"`)) return resolveLinks(html);
+  if (html.includes(`data-search-rescue-input="${inputHash}"`)) return resolveLinks(questionHeadings(html));
   const preservedInline = (html.match(/<p class="canonical-guide-inline"[^>]*>[\s\S]*?<\/p>/i) || [''])[0];
   const preservedAnswer = html.match(/(?:data-direct-answer=["']true["'][^>]*>|class=["'][^"']*answer-box[^"']*["'][^>]*>)[\s\S]*?<p\b[^>]*>([\s\S]*?)<\/p>/i);
   html = removeSections(html, /<section\b[^>]*data-search-rescue-shape="[1234]"[^>]*>/gi);
@@ -184,26 +218,7 @@ function shape(html, { route, description, date, published, title }) {
   next = next.replace(/<section class="qa-block">/g, '<section class="qa-block" data-faq="true">');
   // Every question the page's own FAQPage schema declares is rendered for the reader.
   next = showSchemaFaq(next);
-  next = next.replace(/<h2([^>]*)>([^<]+)<\/h2>/g, (all, attrs, text) => {
-    const names = { 'Primary sources': 'Which sources support this guide?', 'Related guides': 'What should I read next?', 'Decision checklist': 'What should I check before deciding?', 'Red flags': 'Which warning signs should I check?', 'Decision questions': 'What questions should I ask?', 'Verify the rule before acting': 'How can I verify the rule before acting?', 'What this page recommends': 'What does this page recommend?', 'Related decision paths people also use': 'Which related decisions should I consider?', 'Where this question fits': 'How does this question fit the wider topic?', 'Related questions in this cluster': 'What related questions should I ask?', 'Next questions people ask': 'What should I ask next?' };
-    let heading = text.trim();
-    // A heading that is already a question is the question. "What should I know
-    // about direct Answer: how long until TRT works?" wrapped a query that asked
-    // itself, and the wrapper was the most repeated 8-word window left on /trt/
-    // (Search Readiness q1, 10 Nov 2026). Unwrapped here, including on pages an
-    // earlier revision already wrapped, so the pass stays idempotent.
-    const wrapped = heading.match(/^What should I know about (.+?)\?$/);
-    const inner = (wrapped ? wrapped[1] : heading).replace(/^direct answer:\s*/i, '').trim();
-    if (QUESTION_START.test(inner)) {
-      const asked = `${inner.charAt(0).toUpperCase()}${inner.slice(1).replace(/[?.!:\s]+$/, '')}?`;
-      return asked === heading ? all : `<h2${attrs}>${asked}</h2>`;
-    }
-    if (wrapped && inner && inner !== wrapped[1]) return `<h2${attrs}>What should I know about ${inner.charAt(0).toLowerCase() + inner.slice(1)}?</h2>`;
-    if (['Quick answer', 'Frequently asked questions'].includes(heading) || heading.endsWith('?')) return all;
-    heading = inner || heading;
-    const question = names[heading] || (heading.includes('Evidence-to-Action') ? 'How can I apply this decision framework?' : `What should I know about ${heading.charAt(0).toLowerCase() + heading.slice(1)}?`);
-    return `<h2${attrs}>${question}</h2>`;
-  });
+  next = questionHeadings(next);
   // Preserve existing visible FAQ and its single matching schema block. Add
   // speakable to the WebPage/Article, rather than a second FAQPage.
   next = next.replace(/<script\b([^>]*type=["']application\/ld\+json["'][^>]*)>([\s\S]*?)<\/script>/gi, (all, attrs, raw) => {
@@ -236,4 +251,4 @@ function shape(html, { route, description, date, published, title }) {
   const pageTitle = plain(title || h1);
   return resolveLinks(sayOnce(dropRepeatedFurniture(trimTitleEcho(foldRepeatedRows(next), pageTitle), pageTitle)));
 }
-module.exports = { shape, withOpeningDefinition, plain };
+module.exports = { shape, questionHeadings, withOpeningDefinition, plain };

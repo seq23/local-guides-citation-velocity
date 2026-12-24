@@ -104,6 +104,9 @@ jobs:
       - name: Comparison pages carry page-specific slot text (Search Readiness q1)
         if: matrix.shard == 1
         run: node scripts/tests/test_disambiguator_specifics.js
+      - name: Section headings are real questions (Search Readiness q1)
+        if: matrix.shard == 1
+        run: node scripts/tests/test_question_headings.js
       - name: Mutation scope puts a retired thawed route back as frozen
         if: matrix.shard == 1
         run: node scripts/tests/test_mutation_scope_retired.js
