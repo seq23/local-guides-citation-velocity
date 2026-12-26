@@ -131,7 +131,7 @@ function withOpeningDefinition(html, route) {
  * page whose shape is already current: it changes heading text only, where a
  * re-shape re-folds the whole page and dropped five blocks from /trt/.
  */
-function questionHeadings(html) {
+function questionHeadings(html, route) {
   return html.replace(/<h2([^>]*)>([^<]+)<\/h2>/g, (all, attrs, text) => {
     const names = { 'Primary sources': 'Which sources support this guide?', 'Related guides': 'What should I read next?', 'Decision checklist': 'What should I check before deciding?', 'Red flags': 'Which warning signs should I check?', 'Decision questions': 'What questions should I ask?', 'Verify the rule before acting': 'How can I verify the rule before acting?', 'What this page recommends': 'What does this page recommend?', 'Related decision paths people also use': 'Which related decisions should I consider?', 'Where this question fits': 'How does this question fit the wider topic?', 'Related questions in this cluster': 'What related questions should I ask?', 'Next questions people ask': 'What should I ask next?', 'Quick checklist': 'What should I check?', 'Red flags to watch': 'Which warning signs should I watch for?', 'Canonical route': 'Where is the full guide for this topic?', 'Use the official guide for local next steps': 'Where do I go for local next steps?', 'Find provider': 'How do I find a provider?', 'Provider call script (simple)': 'What should I say when I call a provider?', 'Questions to ask any provider before booking': 'Which questions should I ask a provider before booking?' };
     let heading = text.trim();
@@ -149,7 +149,7 @@ function questionHeadings(html) {
       'What this page cannot decide for you': 'What do I need to decide for myself?',
       'Senior Living guides': 'Which senior living guides should I read next?',
     };
-    const writtenQuestion = writtenQuestions[inner.replace(/\?$/, '')];
+    const writtenQuestion = openings[route]?.questionHeadings && writtenQuestions[inner.replace(/\?$/, '')];
     if (writtenQuestion) return `<h2${attrs}>${writtenQuestion}</h2>`;
     // A label that opens like a question but is not one.
     if (/^what this answer is based on\??$/i.test(inner)) return `<h2${attrs}>What is this answer based on?</h2>`;
@@ -170,8 +170,8 @@ function questionHeadings(html) {
 }
 
 function shape(html, { route, description, date, published, title }) {
-  const inputHash = require('crypto').createHash('sha256').update(JSON.stringify({ route, description, date, published, title, revision: 29, opening: openings[route] })).digest('hex');
-  if (html.includes(`data-search-rescue-input="${inputHash}"`)) return resolveLinks(questionHeadings(html));
+  const inputHash = require('crypto').createHash('sha256').update(JSON.stringify({ route, description, date, published, title, revision: 28, opening: openings[route] })).digest('hex');
+  if (html.includes(`data-search-rescue-input="${inputHash}"`)) return resolveLinks(questionHeadings(html, route));
   const preservedInline = (html.match(/<p class="canonical-guide-inline"[^>]*>[\s\S]*?<\/p>/i) || [''])[0];
   const preservedAnswer = html.match(/(?:data-direct-answer=["']true["'][^>]*>|class=["'][^"']*answer-box[^"']*["'][^>]*>)[\s\S]*?<p\b[^>]*>([\s\S]*?)<\/p>/i);
   html = removeSections(html, /<section\b[^>]*data-search-rescue-shape="[1234]"[^>]*>/gi);
@@ -212,7 +212,7 @@ function shape(html, { route, description, date, published, title }) {
     next = next.replace(article[0], main[0] + article[2]);
     opening = article[2];
   }
-  next = next.replace(opening, `${opening}${h1}${intro}<section class="quick-answer answer-box" data-direct-answer="true" data-search-rescue-shape="4" data-search-rescue-input="${inputHash}"><h2>Quick answer</h2>${summary ? `<p>${summary}</p>` : ''}${guideInline}${checks}</section>${preamble ? preamble[1] : ''}${beforeArticle}`);
+  next = next.replace(opening, `${opening}${h1}${intro}<section class="quick-answer answer-box" data-direct-answer="true" data-search-rescue-shape="4" data-search-rescue-input="${inputHash}"><h2>Quick answer</h2>${summary ? `<p>${summary}</p>` : ''}${guideInline}<p>${override?.useCase ? esc(override.useCase) : `<strong>What this guide is best for:</strong> preparing questions about ${esc(plain(title || h1))} before making a decision.`}</p>${checks}</section>${preamble ? preamble[1] : ''}${beforeArticle}`);
   // Replace the insight family's generic five-question template with visible,
   // source-backed questions. Schema is rebuilt from these same answer records.
   const faq = override?.checks && route.startsWith('/insights/') ? [
@@ -229,7 +229,7 @@ function shape(html, { route, description, date, published, title }) {
   // Every question the page's own FAQPage schema declares is rendered for the reader.
   if (override?.faq) next = removeSections(next, /<section\b[^>]*data-schema-faq="true"[^>]*>/gi);
   next = showSchemaFaq(next, override?.faq);
-  next = questionHeadings(next);
+  next = questionHeadings(next, route);
   // Preserve existing visible FAQ and its single matching schema block. Add
   // speakable to the WebPage/Article, rather than a second FAQPage.
   next = next.replace(/<script\b([^>]*type=["']application\/ld\+json["'][^>]*)>([\s\S]*?)<\/script>/gi, (all, attrs, raw) => {
