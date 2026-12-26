@@ -233,10 +233,11 @@ async function relayLeadByEmail({ env, record, stored, reason }) {
 // dropped quietly. The list lives only in the BLOCKED_LEAD_DOMAINS Pages env
 // var (comma-separated); no domain is ever written into this public repo.
 // Matching is case-insensitive on the exact domain or any subdomain of it.
-// Unset or empty means nothing is blocked.
+// Unset or empty means nothing is blocked. An entry with no dot ("com") is ignored:
+// it would match every address under it.
 function blockedLeadDomain(email, env) {
   const raw = String((env && env.BLOCKED_LEAD_DOMAINS) || '');
-  const list = raw.split(',').map((d) => d.trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '')).filter(Boolean);
+  const list = raw.split(',').map((d) => d.trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '')).filter((d) => d.includes('.'));
   if (!list.length) return null;
   const at = String(email || '').lastIndexOf('@');
   if (at < 0) return null;
@@ -394,17 +395,19 @@ export async function onRequestPost(context) {
       }
     })();
 
+    // Counted before the block, so a blocked sender meets the same limit as anyone and
+    // cannot tell from a missing 429 that the domain is listed.
+    if (!(await guard.count())) {
+      const down = guard.unavailable;
+      return json(down.body, { status: down.status, headers: down.headers });
+    }
+
     const blockedDomain = email ? blockedLeadDomain(email, env) : null;
     if (blockedDomain) {
       // Same answer the honeypot gives, so the sender learns nothing. No
       // Airtable write, no relay email; one log line, no personal data.
       console.log(`BLOCKED_LEAD domain=${blockedDomain} source=${host}`);
       return json({ ok: true });
-    }
-
-    if (!(await guard.count())) {
-      const down = guard.unavailable;
-      return json(down.body, { status: down.status, headers: down.headers });
     }
 
     const record = {

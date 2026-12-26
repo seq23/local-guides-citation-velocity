@@ -70,7 +70,8 @@ const passCases = [
   ['listed domain as a label, not the suffix', 'a@blocked.test.fine.test', LIST],
   ['env unset', 'a@blocked.test', undefined],
   ['env empty', 'a@blocked.test', ''],
-  ['env only separators', 'a@blocked.test', ' , ,']
+  ['env only separators', 'a@blocked.test', ' , ,'],
+  ['a list entry with no dot is ignored', 'a@fine.test', 'test, .test, @test']
 ];
 
 let n = 0;
@@ -170,5 +171,14 @@ assert.equal(retried.status, 200, 'a single refused write is retried');
 assert.equal(retried.body.storage, 'airtable');
 assert.deepEqual([...kv4.m.values()], ['1', '1'], 'and the request is counted');
 g += 1;
-if (g !== 13) throw new Error('lead-gate: cases did not all run');
+// A blocked sender meets the same limit as anyone, so the 429 never tells who is listed.
+const kv5 = kvFake();
+const blockedPost = () => gated({ env: { LEAD_LIMITS: kv5, BLOCKED_LEAD_DOMAINS: 'blocked.test' }, body: { provider_type: 'Dentist (Cosmetic, Implant, or General Care)', email: 'a@blocked.test', consent: 'yes' } });
+for (let i = 0; i < LEAD_LIMITS_PER_IP; i += 1) {
+  const quiet = await blockedPost();
+  assert.deepEqual([quiet.status, quiet.body, quiet.calls.length], [200, { ok: true }, 0], `blocked post ${i + 1}: quiet success, nothing stored or sent`);
+}
+assert.equal((await blockedPost()).status, 429, 'blocked sender over the limit -> 429, like anyone');
+g += 1;
+if (g !== 14) throw new Error('lead-gate: cases did not all run');
 console.log(`lead-gate: ${g} cases passed`);
