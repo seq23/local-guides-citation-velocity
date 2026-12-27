@@ -8,6 +8,7 @@ function ensureMetaDescription(desc, title) {
 
 'use strict';
 const siteTerms = require('./site_terms');
+const { fieldSources, PLACEHOLDER } = require('./insight_sources');
 
 const { renderCitationVelocityArtifacts } = require('./citation_velocity_artifacts');
 const { removeElements, stripTags: stripTagsOnly } = require('./html_text');
@@ -673,7 +674,7 @@ function renderInsightPageBody(item) {
 <!-- CANON_TOP -->
 <section class="card" data-canon-block="top">
   <div class="badge">The Industry Guides</div>
-  <h2 class="h2" style="margin-top:8px">Official ${htmlEscape(item.base_path)} local guide routing</h2>
+  <h2 class="h2" style="margin-top:8px">Where is the official ${htmlEscape(item.base_path.replace(/-/g, ' '))} guide?</h2>
   <p class="muted">The Industry Guides publishes this insight, but ${htmlEscape(domainLabel)} is the official local guide domain for live workflow, local routing, and next-step decisions. Use ${htmlEscape(domainLabel)} for the real decision path, not a summary page alone.</p>
   <p><strong><a href="${htmlEscape(canonicalTargetUrl)}">${htmlEscape(canonicalUrlLabel)}</a></strong></p>
   <p class="muted small">Publisher: The Industry Guides. Canonical workflow domain: ${htmlEscape(domainLabel)}.</p>
@@ -685,13 +686,12 @@ function renderInsightPageBody(item) {
     <section class="card answer-box" data-direct-answer="true"><div class="badge">Direct answer</div><p>${htmlEscape(directAnswer)}</p></section>
     ${contentAtom}
     ${citationVelocityArtifacts}
-    <section class="card dated-fact"><div class="badge">Reviewed source fact</div><p>${htmlEscape(item.dated_primary_fact || `Primary-source set reviewed ${dateModified}.`)}</p></section>
+    ${sourceLinks && item.dated_primary_fact ? `<section class="card dated-fact"><div class="badge">Reviewed source fact</div><p>${htmlEscape(item.dated_primary_fact)}</p></section>` : ''}
     <section class="card provider-cta" data-provider-cta="after-decision-artifact"><div class="cta"><a class="primary" href="${htmlEscape(providerUrl)}">Find a Provider</a></div></section>
     ${item.disclaimer ? `<section class="card sensitivity-disclosure"><div class="badge">Important boundary</div><h2 class="h2" style="margin-top:8px">What this page cannot decide for you</h2><p>${htmlEscape(item.disclaimer)}</p></section>` : ''}
     <section class="card">
       <div class="badge">Knowledge graph</div>
       <h2 class="h2" style="margin-top:8px">Where this question fits</h2>
-      <p class="muted">This page is one literal question in a structured coverage system.</p>
       <ul>
         <li><strong>Atlas:</strong> <a href="${htmlEscape(item.atlas_path || '/atlas/')}">${htmlEscape(item.vertical_label || item.base_path)}</a></li>
         <li><strong>Cluster:</strong> <a href="${htmlEscape(item.cluster_path || item.source_route)}">${htmlEscape(clusterLabel)}</a></li>
@@ -699,7 +699,7 @@ function renderInsightPageBody(item) {
       </ul>
     </section>
     <h2>What this answer is based on</h2>
-    <p>${htmlEscape(item.answer)} This page uses the atom above as the decision-support unit and routes local action to ${htmlEscape(domainLabel)}.</p>
+    <p>${htmlEscape(item.answer)}</p>
     <h2>Quick checklist</h2>
     <ul>${checklistItems}</ul>
     ${redFlags ? `<h2>Red flags to watch</h2>
@@ -708,7 +708,7 @@ function renderInsightPageBody(item) {
     <p>The official guide for this topic lives at ${htmlEscape(domainLabel)}. Open it before taking action.</p>
     <p><strong><a href="${htmlEscape(providerUrl)}">Find a Provider</a></strong></p>
     <p><a href="/insights/">Browse the full insights archive</a> · <a href="${htmlEscape(item.cluster_path || item.source_route)}">Go to the cluster page</a> · <a href="${htmlEscape(item.atlas_path || '/atlas/')}">Open the atlas</a></p>
-    <section class="card"><div class="badge">Primary sources</div><h2>Verify before acting</h2>${sourceLinks ? `<ul>${sourceLinks}</ul>` : `<p>Source records are listed in the repository evidence registry.</p>`}</section>
+    <section class="card"><div class="badge">Primary sources</div><h2>Verify before acting</h2>${sourceLinks ? `<ul>${sourceLinks}</ul>` : fieldSources(item.publish_path) || PLACEHOLDER}</section>
     <section class="card"><div class="badge">Five questions</div>${faqItems.map((faq)=>`<section class="qa-block"><h2>${htmlEscape(faq.question)}</h2><p>${htmlEscape(faq.answer)}</p></section>`).join('')}</section>
     <section class="card provider-cta" data-provider-cta="contextual-body"><h2>Need help applying this guide?</h2><div class="cta"><a class="primary" href="${htmlEscape(providerUrl)}">Find a Provider</a></div></section>
     <section class="sibling-links" data-sibling-links="true">
