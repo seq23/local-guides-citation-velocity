@@ -107,6 +107,9 @@ jobs:
       - name: Section headings are real questions (Search Readiness q1)
         if: matrix.shard == 1
         run: node scripts/tests/test_question_headings.js
+      - name: Insights list real sources, never a placeholder (Search Readiness q1)
+        if: matrix.shard == 1
+        run: node scripts/tests/test_insight_sources.js
       - name: Mutation scope puts a retired thawed route back as frozen
         if: matrix.shard == 1
         run: node scripts/tests/test_mutation_scope_retired.js

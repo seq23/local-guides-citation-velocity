@@ -4,6 +4,7 @@
 const { resolveLinks } = require('./search_rescue');
 const { sayOnce, dropRepeatedFurniture, trimTitleEcho, normalize } = require('./say_once');
 const { foldRepeatedRows } = require('./fold_repeated_rows');
+const { tidyInsight } = require('./insight_sources');
 const openings = require('../../config/search_rescue_openings.json');
 const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const QUESTION_START = /^(what|how|is|are|can|do|does|did|should|which|when|where|why|will|who|would|could)\b/i;
@@ -171,7 +172,7 @@ function questionHeadings(html, route) {
 
 function shape(html, { route, description, date, published, title }) {
   const inputHash = require('crypto').createHash('sha256').update(JSON.stringify({ route, description, date, published, title, revision: 28, opening: openings[route] })).digest('hex');
-  if (html.includes(`data-search-rescue-input="${inputHash}"`)) return resolveLinks(questionHeadings(html, route));
+  if (html.includes(`data-search-rescue-input="${inputHash}"`)) return resolveLinks(tidyInsight(questionHeadings(html, route), route));
   const preservedInline = (html.match(/<p class="canonical-guide-inline"[^>]*>[\s\S]*?<\/p>/i) || [''])[0];
   const preservedAnswer = html.match(/(?:data-direct-answer=["']true["'][^>]*>|class=["'][^"']*answer-box[^"']*["'][^>]*>)[\s\S]*?<p\b[^>]*>([\s\S]*?)<\/p>/i);
   html = removeSections(html, /<section\b[^>]*data-search-rescue-shape="[1234]"[^>]*>/gi);
@@ -229,7 +230,7 @@ function shape(html, { route, description, date, published, title }) {
   // Every question the page's own FAQPage schema declares is rendered for the reader.
   if (override?.faq) next = removeSections(next, /<section\b[^>]*data-schema-faq="true"[^>]*>/gi);
   next = showSchemaFaq(next, override?.faq);
-  next = questionHeadings(next, route);
+  next = tidyInsight(questionHeadings(next, route), route);
   // Preserve existing visible FAQ and its single matching schema block. Add
   // speakable to the WebPage/Article, rather than a second FAQPage.
   next = next.replace(/<script\b([^>]*type=["']application\/ld\+json["'][^>]*)>([\s\S]*?)<\/script>/gi, (all, attrs, raw) => {
