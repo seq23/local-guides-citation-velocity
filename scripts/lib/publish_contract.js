@@ -698,10 +698,10 @@ function renderInsightPageBody(item) {
         <li><strong>Canonical local guide:</strong> <a href="${htmlEscape(canonicalTargetUrl)}">${htmlEscape(canonicalUrlLabel)}</a></li>
       </ul>
     </section>
-    <h2>What this answer is based on</h2>
-    <p>${htmlEscape(item.answer)}</p>
-    <h2>Quick checklist</h2>
-    <ul>${checklistItems}</ul>
+    ${item.answer ? `<h2>What this answer is based on</h2>
+    <p>${htmlEscape(item.answer)}</p>` : ''}
+    ${checklistItems ? `<h2>Quick checklist</h2>
+    <ul>${checklistItems}</ul>` : ''}
     ${redFlags ? `<h2>Red flags to watch</h2>
     <ul>${redFlags}</ul>` : ''}
     <h2>Canonical route</h2>

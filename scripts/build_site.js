@@ -839,6 +839,9 @@ function renderClusterKnowledgeBlock(page, registryEntry, atlasConfig, insightIt
   const retired = loadRedirectSourceRoutes();
   const items = (insightItems || []).filter((item) => item.vertical === page.vertical && item.cluster === page.cluster
     && !retired.has(normalizeRoute(publicPath(item.publish_path))));
+  // A cluster with no live question pages has nothing to list; the block read
+  // "currently maps 0 fanout query pages" on /senior-living/.
+  if (!items.length) return '';
   const siblingPages = (clusterPages || []).filter((candidate) => candidate.vertical === page.vertical && candidate.cluster && candidate.cluster !== page.cluster).slice(0, 6);
   const questionList = items.map((item) => `<li><a href="${htmlEscape(publicPath(item.publish_path))}">${htmlEscape(item.title)}</a></li>`).join('');
   const siblingList = siblingPages.map((candidate) => `<li><a href="${htmlEscape(candidate.slug)}">${htmlEscape(candidate.title)}</a></li>`).join('');
@@ -1150,7 +1153,8 @@ function buildProgrammaticPageSchemas({ siteBase, page, absUrl, sections }) {
       description: page.description,
       url: absUrl,
       mainEntityOfPage: absUrl,
-      datePublished: dateModified,
+      // A rebuild moves the modified date, never the first-published one.
+      datePublished: page.date_published || dateModified,
       dateModified,
       author: { '@type':'Organization', name:'The Industry Guides Editorial Team', url: `${siteBase}/about` },
       publisher: { '@id': `${siteBase}/#organization` },

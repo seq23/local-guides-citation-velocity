@@ -13,6 +13,10 @@ const BY_ROUTE = [
   [/^\/insights\/neuro-/, [['SRC-ASPPB-LICENSING-BOARDS', 'state psychology boards and license lookup'], ['SRC-NIMH-ADHD', 'ADHD and how it is evaluated']]],
   [/^\/insights\/uscis-/, [['SRC-USCIS-I693', 'Form I-693 and its instructions'], ['SRC-USCIS-CIVIL-SURGEON', 'the official civil surgeon lookup']]],
 ];
+// Hubs that tell the reader to check "the cited sources" and listed none.
+const HUBS = {
+  '/senior-living/': [['SRC-TENNCARE-CHOICES', 'TennCare CHOICES long-term services'], ['SRC-TN-HFC-FACILITY-LICENSURE', 'Tennessee facility licensing'], ['SRC-MSDH-HEALTH-FACILITIES-LICENSURE', 'Mississippi facility licensing'], ['SRC-AR-DHS-LIVING-CHOICES', 'the Arkansas Living Choices assisted living program'], ['SRC-MEDICARE-LONG-TERM-CARE', 'what Medicare covers for long-term care'], ['SRC-VA-AID-ATTENDANCE', 'VA Aid and Attendance']],
+};
 const byId = new Map(registry.sources.map((s) => [s.source_id, s]));
 const esc = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const PLACEHOLDER = '<p>Source records are listed in the repository evidence registry.</p>';
@@ -21,19 +25,31 @@ const PLACEHOLDER = '<p>Source records are listed in the repository evidence reg
 function fieldSources(route) {
   const match = BY_ROUTE.find(([pattern]) => pattern.test(String(route || '')));
   if (!match) return null;
-  const items = match[1].map(([id, label]) => {
+  return `<p>These are general primary references for this field. They do not back every statement on this page.</p>${sourceList(match[1])}`;
+}
+
+function sourceList(records) {
+  const items = records.map(([id, label]) => {
     const source = byId.get(id);
     if (!source) throw new Error(`insight sources: ${id} is not in the evidence registry`);
     return `<li><a href="${esc(source.url)}">${esc(source.publisher)}</a>: ${esc(label)} <span class="muted">(reviewed ${esc(source.retrieved_at)})</span></li>`;
   }).join('');
-  return `<p>These are general primary references for this field. They do not back every statement on this page.</p><ul>${items}</ul>`;
+  return `<ul>${items}</ul>`;
 }
 
 /** Repairs an insight page built by the earlier template. Idempotent. */
 function tidyInsight(html, route) {
+  if (HUBS[route]) {
+    if (html.includes('data-hub-sources="true"')) return html;
+    return html.replace(/<\/main>/i, `<section class="card" data-hub-sources="true"><h2>Which official sources can I check?</h2>${sourceList(HUBS[route])}</section></main>`);
+  }
   if (!String(route || '').startsWith('/insights/')) return html;
   let next = html
     .replace(/\s*<p class="muted">This page is one literal question in a structured coverage system\.<\/p>/g, '')
+    // With no answer of its own, the whole "based on" section was that one line.
+    .replace(/\s*<h2[^>]*>What (?:is )?this answer (?:is )?based on\??<\/h2>\s*<p>\s*This page uses the atom above as the decision-support unit and routes local action to [a-z0-9.-]+?\.<\/p>/g, '')
+    // Headings the old template printed over an empty list.
+    .replace(/\s*<h2[^>]*>(?:What should I check\?|Which warning signs should I watch for\?)<\/h2>\s*(?:<ul>\s*<\/ul>)?(?=\s*<h2)/g, '')
     .replace(/ This page uses the atom above as the decision-support unit and routes local action to [a-z0-9.-]+?\.(?=<\/p>)/g, '')
     .replace(/(<h2[^>]*>)Official ([a-z-]+) local guide routing(<\/h2>)/g, (all, open, field, close) => `${open}Where is the official ${field.replace(/-/g, ' ')} guide?${close}`);
   const list = fieldSources(route);

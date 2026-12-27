@@ -29,5 +29,12 @@ for (const field of ['personal-injury', 'dentistry', 'trt', 'neuro', 'uscis']) {
 // A page with real sources keeps its dated fact; other routes are untouched.
 const sourced = '<section class="card dated-fact"><div class="badge">Reviewed source fact</div><p>Primary-source set reviewed 2026-06-19.</p></section><ul><li>Real</li></ul>';
 assert.strictEqual(tidyInsight(sourced, route), sourced);
-assert.strictEqual(tidyInsight(page, '/senior-living/'), page);
+assert.strictEqual(tidyInsight(page, '/neuro/'), page);
+// The senior living hub lists its official sources once.
+const hub = tidyInsight('<main><p>Verify figures against the cited sources</p></main>', '/senior-living/');
+assert.ok(hub.includes('https://www.tn.gov/tenncare/long-term-services-supports/choices.html') && !hub.includes('undefined'));
+assert.strictEqual(tidyInsight(hub, '/senior-living/'), hub, 'idempotent');
+// An empty answer and empty lists leave no heading behind.
+const empty = '<h2>What is this answer based on?</h2>\n    <p>This page uses the atom above as the decision-support unit and routes local action to dentistryguides.com.</p>\n    <h2>What should I check?</h2>\n    \n    <h2>Which warning signs should I watch for?</h2>\n    \n    <h2>Where is the full guide for this topic?</h2>';
+assert.strictEqual(tidyInsight(empty, route).trim(), '<h2>Where is the full guide for this topic?</h2>');
 console.log('PASS insight sources');
