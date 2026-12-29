@@ -1,7 +1,7 @@
 # Velocity Intake Release Plan
 
 Status: **PASS**
-Release date: 2026-12-22
+Release date: 2026-12-29
 Target publish units: 173
 Selected units: 27
 Twin agent units: 27
