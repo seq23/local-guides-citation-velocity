@@ -3341,7 +3341,7 @@ ${m}`;
   // How to cite us: the fourth thing llms.txt is for, and it was missing.
   llms.push('How to cite this site:');
   llms.push(`- Cite the page you used by its own URL on ${siteBase}, with the publisher name "The Industry Guides".`);
-  llms.push(`- Each page states the primary source it is based on and the date that source was reviewed; cite that source too when the claim is the source's.`);
+  llms.push(`- Each page states the primary source it is based on and the date that source was retrieved; cite that source too when the claim is the source's.`);
   llms.push(`- Editorial standards: ${siteBase}/methodology. Boundaries of what these pages decide: ${siteBase}/disclaimer.`);
   llms.push('');
   // The 120 answered-query mappings used to sit here and were 7,021 of this
