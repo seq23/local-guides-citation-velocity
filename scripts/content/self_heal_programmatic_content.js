@@ -5,7 +5,12 @@ const path=require('path');
 const crypto=require('crypto');
 const {deriveContentAtom}=require('../lib/content_atom');
 const ROOT=path.resolve(__dirname,'../..');
-const DATE=String(process.env.SOURCE_DATE||'2026-06-19');
+// SOURCE_DATE, when a caller sets it, is the date of this review. Without it a
+// repair is not a new review: every record keeps the date it already carries.
+// Only a record that has never been dated gets today.
+const SOURCE_DATE=String(process.env.SOURCE_DATE||'');
+const TODAY=new Date().toISOString().slice(0,10);
+const dated=(existing)=>SOURCE_DATE||existing||TODAY;
 const read=(p)=>JSON.parse(fs.readFileSync(path.join(ROOT,p),'utf8'));
 const write=(p,v)=>{const out=path.join(ROOT,p);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(v,null,2)+'\n');};
 const hash=(s)=>parseInt(crypto.createHash('sha256').update(String(s)).digest('hex').slice(0,8),16);
@@ -13,15 +18,15 @@ const pick=(arr,key,offset=0)=>arr[(hash(key)+offset)%arr.length];
 const sentence=(s)=>String(s||'').trim().replace(/\s+/g,' ').replace(/[.?!]+$/,'');
 
 const SOURCE_DEFS={
-  'SRC-CONGRESS-STATE-LEGISLATURES':{publisher:'Congress.gov',title:'State Legislature Websites',url:'https://www.congress.gov/state-legislature-websites',source_type:'federal_official_directory',authority_scope:'Official state legislature website discovery',retrieved_at:DATE},
-  'SRC-CORNELL-COMPARATIVE-NEGLIGENCE':{publisher:'Cornell Legal Information Institute',title:'Comparative Negligence',url:'https://www.law.cornell.edu/wex/comparative_negligence',source_type:'legal_reference',authority_scope:'Comparison terminology and legal research orientation',retrieved_at:DATE},
-  'SRC-CMS-STATE-MARKETPLACES':{publisher:'Centers for Medicare & Medicaid Services',title:'State-based Exchanges',url:'https://www.cms.gov/CCIIO/Resources/Fact-Sheets-and-FAQs/state-marketplaces',source_type:'federal_primary',authority_scope:'Marketplace operating model by state',retrieved_at:DATE,retrieval_note:'CMS retired /marketplace/about/state-based-marketplaces; the same list now publishes as \'State-based Exchanges\' under CCIIO Fact Sheets and FAQs. URL re-verified 200 on 2026-10-16. Pinned by scripts/lib/retired_authority_urls.js, which also scans this generator.'},
-  'SRC-HEALTHCARE-GOV-STATE-MARKETPLACE':{publisher:'HealthCare.gov',title:'Marketplace in your state',url:'https://www.healthcare.gov/marketplace-in-your-state/',source_type:'federal_primary',authority_scope:'Current enrollment destination by state',retrieved_at:DATE},
-  'SRC-MEDICAID-STATE-PROFILES':{publisher:'Medicaid.gov',title:'State Medicaid and CHIP Profiles',url:'https://www.medicaid.gov/state-overviews',source_type:'federal_primary',authority_scope:'State-specific Medicaid and CHIP program profile',retrieved_at:DATE},
-  'SRC-MEDICAID-DENTAL-BENEFIT':{publisher:'Medicaid.gov',title:'Dental Care',url:'https://www.medicaid.gov/medicaid/benefits/dental-care/index.html',source_type:'federal_primary',authority_scope:'Federal dental benefit requirements and state-option context',retrieved_at:DATE},
-  'SRC-ASPPB-LICENSING-BOARDS':{publisher:'Association of State and Provincial Psychology Boards',title:'Contact a Licensing Board',url:'https://www.asppb.net/page/BdContactNewPG',source_type:'regulatory_directory',authority_scope:'State psychology board, license verification, law, and rules links',retrieved_at:DATE},
-  'SRC-FSMB-STATE-MEDICAL-BOARDS':{publisher:'Federation of State Medical Boards',title:'Contact a State Medical Board',url:'https://www.fsmb.org/contact-a-state-medical-board/',source_type:'regulatory_directory',authority_scope:'State medical board contact and official board website links',retrieved_at:DATE},
-  'SRC-ADA-STATE-DENTAL-BOARDS':{publisher:'American Dental Association',title:'State Dental Boards',url:'https://www.ada.org/resources/careers/licensure/state-dental-boards',source_type:'regulatory_directory',authority_scope:'State dental board and licensure pathway discovery',retrieved_at:DATE}
+  'SRC-CONGRESS-STATE-LEGISLATURES':{publisher:'Congress.gov',title:'State Legislature Websites',url:'https://www.congress.gov/state-legislature-websites',source_type:'federal_official_directory',authority_scope:'Official state legislature website discovery'},
+  'SRC-CORNELL-COMPARATIVE-NEGLIGENCE':{publisher:'Cornell Legal Information Institute',title:'Comparative Negligence',url:'https://www.law.cornell.edu/wex/comparative_negligence',source_type:'legal_reference',authority_scope:'Comparison terminology and legal research orientation'},
+  'SRC-CMS-STATE-MARKETPLACES':{publisher:'Centers for Medicare & Medicaid Services',title:'State-based Exchanges',url:'https://www.cms.gov/CCIIO/Resources/Fact-Sheets-and-FAQs/state-marketplaces',source_type:'federal_primary',authority_scope:'Marketplace operating model by state',retrieval_note:'CMS retired /marketplace/about/state-based-marketplaces; the same list now publishes as \'State-based Exchanges\' under CCIIO Fact Sheets and FAQs. URL re-verified 200 on 2026-10-16. Pinned by scripts/lib/retired_authority_urls.js, which also scans this generator.'},
+  'SRC-HEALTHCARE-GOV-STATE-MARKETPLACE':{publisher:'HealthCare.gov',title:'Marketplace in your state',url:'https://www.healthcare.gov/marketplace-in-your-state/',source_type:'federal_primary',authority_scope:'Current enrollment destination by state'},
+  'SRC-MEDICAID-STATE-PROFILES':{publisher:'Medicaid.gov',title:'State Medicaid and CHIP Profiles',url:'https://www.medicaid.gov/state-overviews',source_type:'federal_primary',authority_scope:'State-specific Medicaid and CHIP program profile'},
+  'SRC-MEDICAID-DENTAL-BENEFIT':{publisher:'Medicaid.gov',title:'Dental Care',url:'https://www.medicaid.gov/medicaid/benefits/dental-care/index.html',source_type:'federal_primary',authority_scope:'Federal dental benefit requirements and state-option context'},
+  'SRC-ASPPB-LICENSING-BOARDS':{publisher:'Association of State and Provincial Psychology Boards',title:'Contact a Licensing Board',url:'https://www.asppb.net/page/BdContactNewPG',source_type:'regulatory_directory',authority_scope:'State psychology board, license verification, law, and rules links'},
+  'SRC-FSMB-STATE-MEDICAL-BOARDS':{publisher:'Federation of State Medical Boards',title:'Contact a State Medical Board',url:'https://www.fsmb.org/contact-a-state-medical-board/',source_type:'regulatory_directory',authority_scope:'State medical board contact and official board website links'},
+  'SRC-ADA-STATE-DENTAL-BOARDS':{publisher:'American Dental Association',title:'State Dental Boards',url:'https://www.ada.org/resources/careers/licensure/state-dental-boards',source_type:'regulatory_directory',authority_scope:'State dental board and licensure pathway discovery'}
 };
 
 const FAMILY={
@@ -73,23 +78,23 @@ const WRITTEN=require('../../data/content/state_family_answers.json');
 
 function format(template,state,conf){return template.replaceAll('{state}',state.name).replaceAll('{authority}',conf.authority.replaceAll('{state}',state.name)).replaceAll('{focus}',conf.focus);}
 const written=(page,text)=>text.replaceAll('{state}',page.state.name);
-function artifactFor(page,conf){
+function artifactFor(page,conf,reviewed){
  const rows=[
   ['Authority path',format(conf.authority,page.state,conf),format(conf.selector,page.state,conf)],
   ['Decision scope',page.title,`Verify ${conf.focus}.`],
-  ['Evidence record',`Reviewed ${DATE}`,`Save the authority URL, operative page, review date, and any provider response.`],
+  ['Evidence record',`Reviewed ${reviewed}`,`Save the authority URL, operative page, review date, and any provider response.`],
   ['Provider handoff','Find a Provider','Continue only after the authority check and carry the verified facts into the provider conversation.']
  ];
  return [{type:'comparison_table',title:`${page.state.name} ${page.page_family.replaceAll('-',' ')} Evidence Map`,intro:`A state-specific four-layer verification map for ${page.title}.`,headers:['Layer','State-specific record','Completion standard'],rows}];
 }
-function sourceFact(page,conf){return `${page.state.name} authority path reviewed ${DATE}: ${format(conf.authority,page.state,conf)}. The page publishes no unverified state deadline, price, provider count, coverage promise, or prescribing conclusion.`;}
+function sourceFact(page,conf,reviewed){return `${page.state.name} authority path reviewed ${reviewed}: ${format(conf.authority,page.state,conf)}. The page publishes no unverified state deadline, price, provider count, coverage promise, or prescribing conclusion.`;}
 function projectedWords(page){return [page.title,page.description,page.dated_primary_fact,...page.sections.flatMap(s=>[s.q,s.a,...s.checklist,...s.red_flags])].join(' ').trim().split(/\s+/).filter(Boolean).length;}
 
 const src=read('data/evidence/source_registry.json');
 const sourceMap=new Map((src.sources||[]).map(x=>[x.source_id,x]));
-for(const [id,def] of Object.entries(SOURCE_DEFS)) sourceMap.set(id,{source_id:id,jurisdiction:'US',effective_date:null,recheck_at:'2026-09-19',allowed_claim_classes:['state_authority_discovery','regulated_source_orientation'],review_status:'ADMITTED',...def});
+for(const [id,def] of Object.entries(SOURCE_DEFS)) sourceMap.set(id,{source_id:id,jurisdiction:'US',effective_date:null,recheck_at:'2026-09-19',allowed_claim_classes:['state_authority_discovery','regulated_source_orientation'],review_status:'ADMITTED',...def,retrieved_at:dated(sourceMap.get(id)?.retrieved_at)});
 src.sources=[...sourceMap.values()].sort((a,b)=>a.source_id.localeCompare(b.source_id));
-src.count=src.sources.length;src.effective_date=DATE;write('data/evidence/source_registry.json',src);
+src.count=src.sources.length;src.effective_date=dated(src.effective_date);write('data/evidence/source_registry.json',src);
 
 const directAuthorities=read('data/evidence/state_direct_authorities.json');
 const directByState=new Map((directAuthorities.rows||[]).map((row)=>[row.abbreviation,row]));
@@ -109,32 +114,36 @@ let repaired=0,skipped=0;
 for(const page of payload.pages){
  const conf=FAMILY[page.page_family];
  if(!conf||!page.state){skipped++;continue;}
+ const reviewed=dated(page.state_authority?.reviewed_at);
+ const modified=dated(page.date_modified);
+ const repairedAt=dated(page.self_healing?.repaired_at);
+ const priorSections=page.sections||[];
  page.source_records=[...conf.sources];
  const resolvedAuthority=authorityResolution(page,conf);
- page.state_authority={...resolvedAuthority,selection_instruction:format(conf.selector,page.state,conf),reviewed_at:DATE,recheck_policy:'Recheck before each substantive release and at least every 90 days.',direct_state_authority:resolvedAuthority.resolution_type.startsWith('DIRECT_')};
+ page.state_authority={...resolvedAuthority,selection_instruction:format(conf.selector,page.state,conf),reviewed_at:reviewed,recheck_policy:'Recheck before each substantive release and at least every 90 days.',direct_state_authority:resolvedAuthority.resolution_type.startsWith('DIRECT_')};
  page.description=written(page,WRITTEN[page.page_family].description);
- page.dated_primary_fact=sourceFact(page,conf);
+ page.dated_primary_fact=sourceFact(page,conf,reviewed);
  page.sections=conf.questions.map((q,index)=>{
   const question=format(q,page.state,conf);
   const answer=written(page,WRITTEN[page.page_family].answers[index]);
   // The atom is derived from the family's verification steps; the page prints
   // no per-question checklist, which repeated the same lines five times.
   const steps={checklist:[format(conf.selector,page.state,conf),`Confirm ${conf.focus}.`],red_flags:[]};
-  const section={q:question,visible_q:question,a:answer,checklist:[],red_flags:[],date_modified:DATE};
+  const section={q:question,visible_q:question,a:answer,checklist:[],red_flags:[],date_modified:dated(priorSections[index]?.date_modified)};
   section.content_atom=deriveContentAtom({...section,...steps},{sourceRoute:`${page.slug}#faq-${index+1}`,title:question});
   section.content_atom.source_basis={method:'state_authority_evidence_map',source_route:`${page.slug}#faq-${index+1}`,source_fields:['state_authority','source_records','dated_primary_fact','sections'],factual_claim_scope:'State-specific authority routing, evidence capture, and provider-selection questions. No unsupported numeric or legal conclusion.'};
   return section;
  });
- page.citation_velocity_artifacts=artifactFor(page,conf);
+ page.citation_velocity_artifacts=artifactFor(page,conf,reviewed);
  const redFlags=[`A ${page.state.name} claim with no source date`,`A provider who will not identify the governing authority`,`A price, deadline, or eligibility statement presented as universal`];
  const framework={title:`${page.state.name} ${page.page_family.replaceAll('-',' ')} Verification Protocol`,checklist:[format(conf.selector,page.state,conf),`Confirm ${conf.focus}.`,`Record the operative source, review date, and any exception.`,`Use Find a Provider for the local next step.`],red_flags:redFlags};
  page.content_atom=deriveContentAtom(framework,{sourceRoute:page.slug,title:page.title});
  page.content_atom.source_basis={method:'state_authority_evidence_map',source_route:page.slug,source_fields:['state_authority','source_records','dated_primary_fact','citation_velocity_artifacts','sections'],factual_claim_scope:'State-specific authority routing and decision framework; unsupported conclusions are prohibited.'};
- page.date_modified=DATE;
- page.self_healing={version:'2.0',status:'REPAIRED_AND_RESCORED',stage:'SOURCE_READY',projected_word_count:projectedWords(page),repaired_at:DATE};
+ page.date_modified=modified;
+ page.self_healing={version:'2.0',status:'REPAIRED_AND_RESCORED',stage:'SOURCE_READY',projected_word_count:projectedWords(page),repaired_at:repairedAt};
  repaired++;
 }
-payload.count=payload.pages.length;payload.effective_date=DATE;payload.self_healing_contract={version:'2.0',stages:['SOURCE_REPAIR','SOURCE_QUALITY','RENDER','RENDER_QUALITY','RELEASE'],advance_rule:'A stage may advance only when its validator passes; failed word counts, evidence depth, similarity, or routing are repaired and rescored before retry.',max_repair_attempts:3};
+payload.count=payload.pages.length;payload.effective_date=dated(payload.effective_date);payload.self_healing_contract={version:'2.0',stages:['SOURCE_REPAIR','SOURCE_QUALITY','RENDER','RENDER_QUALITY','RELEASE'],advance_rule:'A stage may advance only when its validator passes; failed word counts, evidence depth, similarity, or routing are repaired and rescored before retry.',max_repair_attempts:3};
 const stateRows=new Map();
 for(const page of payload.pages){
  if(!page.state||!FAMILY[page.page_family])continue;
@@ -156,8 +165,9 @@ for(const page of payload.pages){
 }
 const states=[...stateRows.values()].sort((a,b)=>a.state.localeCompare(b.state));
 for(const state of states){state.authorities.sort((a,b)=>a.page_family.localeCompare(b.page_family));state.authority_count=state.authorities.length;}
-const stateSourceRegistry={schema_version:'3.0',reviewed_at:DATE,effective_date:DATE,count:states.length,authority_record_count:states.reduce((n,s)=>n+s.authorities.length,0),states};
+const priorStateRegistry=fs.existsSync(path.join(ROOT,'data/evidence/state_source_registry.json'))?read('data/evidence/state_source_registry.json'):{};
+const stateSourceRegistry={schema_version:'3.0',reviewed_at:dated(priorStateRegistry.reviewed_at),effective_date:dated(priorStateRegistry.effective_date),count:states.length,authority_record_count:states.reduce((n,s)=>n+s.authorities.length,0),states};
 write('data/evidence/state_source_registry.json',stateSourceRegistry);
 write('data/page_families/velocity_page_specs.json',payload);
-write('artifacts/validation/programmatic-self-heal.json',{status:'PASS',repaired,skipped,source_count:src.count,effective_date:DATE});
+write('artifacts/validation/programmatic-self-heal.json',{status:'PASS',repaired,skipped,source_count:src.count,effective_date:payload.effective_date});
 console.log(`PROGRAMMATIC SELF-HEAL COMPLETE: ${repaired} state pages repaired; ${skipped} non-state support pages preserved.`);
