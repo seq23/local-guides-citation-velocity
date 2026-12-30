@@ -86,6 +86,9 @@ jobs:
       - name: Source self-heal keeps review dates
         if: matrix.shard == 1
         run: node scripts/tests/test_self_heal_keeps_review_dates.js
+      - name: Review wording is rewritten, plain advice left alone
+        if: matrix.shard == 1
+        run: node scripts/tests/test_honest_review_wording.js
       - name: Search rescue behaviour
         if: matrix.shard == 1
         run: node scripts/tests/test_search_rescue.js
