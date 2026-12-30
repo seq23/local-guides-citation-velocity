@@ -83,6 +83,9 @@ jobs:
       - name: Search loop fold-in behaviour (PI rules, guide match, missing guides)
         if: matrix.shard == 1
         run: node scripts/tests/test_search_loop_fold_in.js
+      - name: Source self-heal keeps review dates
+        if: matrix.shard == 1
+        run: node scripts/tests/test_self_heal_keeps_review_dates.js
       - name: Search rescue behaviour
         if: matrix.shard == 1
         run: node scripts/tests/test_search_rescue.js

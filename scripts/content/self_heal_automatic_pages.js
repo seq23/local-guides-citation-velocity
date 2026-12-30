@@ -4,7 +4,12 @@ const fs=require('fs');
 const path=require('path');
 const {deriveContentAtom}=require('../lib/content_atom');
 const ROOT=path.resolve(__dirname,'../..');
-const DATE=String(process.env.SOURCE_DATE||'2026-06-19');
+// SOURCE_DATE, when a caller sets it, is the date of this review. Without it a
+// repair is not a new review: every page keeps the date it already carries.
+// Only a page that has never been dated gets today.
+const SOURCE_DATE=String(process.env.SOURCE_DATE||'');
+const TODAY=new Date().toISOString().slice(0,10);
+const dated=(existing)=>SOURCE_DATE||existing||TODAY;
 const read=(rel)=>JSON.parse(fs.readFileSync(path.join(ROOT,rel),'utf8'));
 const write=(rel,value)=>{const out=path.join(ROOT,rel);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(value,null,2)+'\n');};
 const words=(value)=>String(value||'').trim().split(/\s+/).filter(Boolean).length;
@@ -18,12 +23,11 @@ function sourceRows(page){
   for(const id of page.source_records||[])if(!sourceMap.has(id))missingSources.push(`${page.slug}:${id}`);
   return rows;
 }
-function answerSet(page,rows){
+function answerSet(page,rows,reviewed){
   const topic=String(page.title||'this question').trim().replace(/[?]+$/,'');
   const lead=rows[0];
   const sourceLabel=lead?[lead.publisher,lead.title||lead.authority_scope||lead.source_id].filter(Boolean).join(': '):'the governing primary source';
   const sourceUrl=lead?.url||'';
-  const reviewed=`${DATE}`;
   return [
     {
       q:page.title,
@@ -67,35 +71,40 @@ function repairPage(page){
   if(page.velocity_only_program!=='AUTOMATIC_PUBLIC_SIGNAL_RELEASE')return false;
   const rows=sourceRows(page);
   if(!rows.length)throw new Error(`${page.slug}: automatic page has no admitted source record`);
-  const raw=answerSet(page,rows);
+  const reviewed=dated(page.self_healing?.repaired_at||page.date_modified);
+  const modified=SOURCE_DATE||page.date_modified||reviewed;
+  const priorSections=page.sections||[];
+  const raw=answerSet(page,rows,reviewed);
   page.sections=raw.map((section,index)=>{
-    const enriched={...section,visible_q:section.q,date_modified:DATE};
+    const enriched={...section,visible_q:section.q,date_modified:SOURCE_DATE||priorSections[index]?.date_modified||modified};
     enriched.content_atom=deriveContentAtom(enriched,{sourceRoute:`${page.slug}#faq-${index+1}`,title:section.q});
     enriched.content_atom.source_basis={method:'automatic_velocity_source_repair',source_route:`${page.slug}#faq-${index+1}`,source_fields:['source_records','source_urls','dated_primary_fact','sections'],factual_claim_scope:'Source-orientation and decision-support synthesis; no unsupported legal, medical, price, deadline, provider-count, or outcome claim.'};
     return enriched;
   });
   page.source_urls=rows.map((row)=>row.url).filter(Boolean);
-  page.dated_primary_fact=`Primary-source set reviewed ${DATE}: ${rows.slice(0,3).map((row)=>`${row.publisher} — ${row.title}`).join('; ')}.`;
+  page.dated_primary_fact=`Primary-source set reviewed ${reviewed}: ${rows.slice(0,3).map((row)=>`${row.publisher} — ${row.title}`).join('; ')}.`;
   page.bodyHtml=page.sections[0].a;
   page.description=`${page.title} A source-first answer with five visible FAQs, a defensible verification framework, and a direct Find a Provider route.`;
   page.citation_velocity_artifacts=[{type:'comparison_table',title:`${page.title.replace(/[?]+$/,'')} Verification Map`,intro:'Use the same evidence fields before comparing providers or next steps.',headers:['Layer','What to verify','Stop condition'],rows:[['Authority',rows[0].title,'Publisher, jurisdiction, or current date cannot be confirmed'],['Decision',page.title,'The exact question or required outcome is still vague'],['Provider','Credentials, written scope, timing, and costs','Terms remain verbal or cannot be verified'],['Handoff','Find a Provider','The destination does not match the page vertical']]}];
   const framework={title:`${page.title.replace(/[?]+$/,'')} Source-First Decision Framework`,checklist:page.sections.flatMap((s)=>s.checklist).slice(0,8),red_flags:page.sections.flatMap((s)=>s.red_flags).slice(0,8)};
   page.content_atom=deriveContentAtom(framework,{sourceRoute:page.slug,title:page.title});
   page.content_atom.source_basis={method:'automatic_velocity_source_repair',source_route:page.slug,source_fields:['source_records','source_urls','dated_primary_fact','citation_velocity_artifacts','sections'],factual_claim_scope:'Source-orientation and decision-support synthesis; unsupported factual conclusions are prohibited.'};
-  page.date_modified=DATE;
+  page.date_modified=modified;
   const projected=words([page.title,page.description,page.bodyHtml,page.dated_primary_fact,...page.sections.flatMap((s)=>[s.q,s.a,...s.checklist,...s.red_flags])].join(' '));
-  page.self_healing={version:'2.1',status:'REPAIRED_AND_RESCORED',stage:'SOURCE_READY',projected_word_count:projected,repaired_at:DATE,repair_strategy:'AUTOMATIC_VELOCITY_SOURCE_REPAIR'};
+  page.self_healing={version:'2.1',status:'REPAIRED_AND_RESCORED',stage:'SOURCE_READY',projected_word_count:projected,repaired_at:reviewed,repair_strategy:'AUTOMATIC_VELOCITY_SOURCE_REPAIR'};
   repairedRoutes.add(page.slug);
   return true;
 }
+let effectiveDate=SOURCE_DATE||null;
 for(const rel of pageFiles){
   const payload=read(rel);
   let changed=0;
   for(const page of payload.pages||[])if(repairPage(page))changed++;
-  payload.automatic_page_self_healing={version:'2.1',effective_date:DATE,repaired_count:changed,advance_rule:'Automatic pages may advance only after source, five-FAQ, answer-length, word-count, atom, routing, and rendered-depth checks pass.'};
+  payload.automatic_page_self_healing={version:'2.1',effective_date:dated(payload.automatic_page_self_healing?.effective_date),repaired_count:changed,advance_rule:'Automatic pages may advance only after source, five-FAQ, answer-length, word-count, atom, routing, and rendered-depth checks pass.'};
+  effectiveDate=payload.automatic_page_self_healing.effective_date;
   write(rel,payload);
 }
 if(missingSources.length)throw new Error(`Missing automatic-page sources: ${missingSources.join(', ')}`);
-const report={status:'PASS',repaired_routes:repairedRoutes.size,routes:[...repairedRoutes].sort(),effective_date:DATE};
+const report={status:'PASS',repaired_routes:repairedRoutes.size,routes:[...repairedRoutes].sort(),effective_date:effectiveDate};
 write('artifacts/validation/automatic-page-self-heal.json',report);
 console.log(`AUTOMATIC PAGE SELF-HEAL COMPLETE: ${repairedRoutes.size} route(s) repaired in staged and live source.`);
