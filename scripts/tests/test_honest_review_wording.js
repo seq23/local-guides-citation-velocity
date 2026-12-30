@@ -15,6 +15,7 @@ const { primarySourceItems } = require('../lib/primary_source_item');
 const text = [
   ['National Institute of Mental Health — undefined.', 'National Institute of Mental Health.'],
   ['Primary-source set reviewed 2026-06-19: Congress.gov', 'Primary-source links recorded 2026-06-19: Congress.gov'],
+  ['Primary-source set reviewed for how is fault determined?', 'Primary-source links recorded for how is fault determined?'],
   ['Alabama authority path reviewed 2026-06-19: CMS', 'Alabama authority path recorded 2026-06-19: CMS'],
   ['The source set was reviewed on 2026-06-19.', 'The source links were recorded on 2026-06-19.'],
   ['Primary source reviewed 2026-06-19: FDA', 'Primary source recorded 2026-06-19: FDA'],

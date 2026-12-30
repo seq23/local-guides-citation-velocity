@@ -20,6 +20,7 @@ const TEXT_RULES = [
   [/ — undefined(?=[.;<",)])/g, ''],
   [re(` This page was reviewed on ${D}\\.`), ''],
   [re(`Primary-source set reviewed (${D})`), 'Primary-source links recorded $1'],
+  [/Primary-source set reviewed for /g, 'Primary-source links recorded for '],
   [re(`(Primary (?:state and federal )?sources?) reviewed (${D})`), '$1 recorded $2'],
   [re(`Editorial framework reviewed (${D})`), 'Editorial framework recorded $1'],
   [re(`authority path reviewed (${D})`), 'authority path recorded $1'],
@@ -75,6 +76,7 @@ function scrubHtml(html) {
 const CLAIMS = [
   ['review_stamp', /Last reviewed:/],
   ['reviewed_source_badge', /Reviewed source fact/],
+  ['reviewed_source_set', /source set (?:was )?reviewed/],
   ['reviewed_on_date', re(`\\b[Rr]eviewed(?: on)? ${D}`)],
   ['schema_last_reviewed', /"lastReviewed"/],
   ['editorial_review_date', /Editorial review date:/],
