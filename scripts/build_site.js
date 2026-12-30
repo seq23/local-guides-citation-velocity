@@ -62,6 +62,7 @@ const siteTerms = require('./lib/site_terms');
 const { applyAgentExactRepairsToPage } = require('./lib/agent_exact_repairs');
 const { fitTitle, fitDescription, factsFromBody } = require('./lib/search_snippet');
 const { restoreFrozenPages, applyFrozenMetadataToEntries, ensureFrozenInventoryEntries, normalizeRoute, mutableRouteSet, acceptedHtmlForRoute, loadRegistry: loadFrozenRegistry } = require('./lib/frozen_pages');
+const { stampPageDate } = require('./lib/honest_review_wording');
 const { shows: acceptedShowsMarker, decode: decodeMarkerHtml } = require('./lib/route_marker_preservation');
 const { isPubliclyAdmitted, isEvidenceOnly, admittedRoutes, renderedButNotPublic } = require('./lib/page_admission');
 // Answer shape: the heading a searcher would have typed, decided for the whole
@@ -1507,19 +1508,13 @@ function validationEditorialBylineHtml(){
   return `<p class="muted small editorial-byline" data-editorial-byline="true">Published by <a href="/about">The Industry Guides Editorial Team</a>.</p>`;
 }
 
-function validationReviewDateHtml(date){
-  return `<p class="muted small review-date" data-review-date="true">Last reviewed: <time datetime="${htmlEscape(date)}">${htmlEscape(date)}</time></p>`;
-}
-
-function validationReviewSchemaHtml(canonical,date){
-  return `<script type="application/ld+json">${JSON.stringify({
-    '@context':'https://schema.org',
-    '@type':'WebPage',
-    '@id':`${canonical}#review-metadata`,
-    url:canonical,
-    dateModified:date,
-    publisher:{'@id':'https://theindustryguides.com/#organization'}
-  })}</script>`;
+let recordedDates = null;
+function recordedPageDate(canonical){
+  if (!recordedDates) {
+    const registry = loadJson(path.join(ROOT, 'data', 'content', 'page_admission_registry.json'));
+    recordedDates = new Map((registry.pages || []).map((page) => [normalizeRoute(page.path), page.lastmod]));
+  }
+  return recordedDates.get(normalizeRoute(canonical.replace(/^https:\/\/[^/]+/, '')));
 }
 
 function splitLongParagraphsForValidation(html){
@@ -1589,16 +1584,9 @@ ${validationEditorialBylineHtml()}`);
   const canonicalHref = canonicalTag.match(/\bhref=(["'])(.*?)\1/i);
   const canonical = canonicalHref ? canonicalHref[2] : '';
   const selfCanonical = canonical.startsWith('https://theindustryguides.com/');
-  const reviewDate = nowISODate();
   out = out.replace(/<p class="muted small">Last updated:\s*(\d{4}-\d{2}-\d{2})<\/p>/gi,
     '<p class="muted small review-date" data-review-date="true">Last updated: <time datetime="$1">$1</time></p>');
-  if (selfCanonical && !/data-review-date=(["'])true\1/i.test(out)) {
-    if (/<\/main>/i.test(out)) out = out.replace(/<\/main>/i, `${validationReviewDateHtml(reviewDate)}\n</main>`);
-    else out = out.replace(/<\/body>/i, `${validationReviewDateHtml(reviewDate)}\n</body>`);
-  }
-  if (selfCanonical && !/"dateModified"\s*:/.test(out)) {
-    out = out.replace(/<\/head>/i, `${validationReviewSchemaHtml(canonical,reviewDate)}\n</head>`);
-  }
+  if (selfCanonical) out = stampPageDate(out, { canonical, recordedDate: recordedPageDate(canonical) });
   if (!isUmbrellaHome && (!hasTop || needsEarlyCanon)) {
     out = out.replace(
       /<main[^>]*>/i,

@@ -8,6 +8,8 @@
  * and stored data uses it, and the test uses reviewClaims() to keep it out.
  */
 
+const { declaredDatesInHtml } = require('./frozen_pages');
+
 const D = '\\d{4}-\\d{2}-\\d{2}';
 const re = (source) => new RegExp(source, 'g');
 const MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December) \\d{4}';
@@ -92,4 +94,21 @@ function reviewClaims(value) {
   return CLAIMS.filter(([, pattern]) => text.search(pattern) !== -1).map(([name]) => name);
 }
 
-module.exports = { scrubText, scrubHtml, reviewClaims };
+// The build may only print a date the page already has: the one it declares, or
+// the one recorded for its route. No date, no stamp. Never the day of the build.
+function stampPageDate(html, { canonical, recordedDate }) {
+  let out = String(html);
+  const date = declaredDatesInHtml(out).at(-1) || String(recordedDate || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return out;
+  if (!/data-review-date=(["'])true\1/i.test(out)) {
+    const stamp = `<p class="muted small review-date" data-review-date="true">Last updated: <time datetime="${date}">${date}</time></p>`;
+    out = out.replace(/<\/main>|<\/body>/i, (close) => `${stamp}\n${close}`);
+  }
+  if (!/"dateModified"\s*:/.test(out)) {
+    const schema = JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${canonical}#page-date`, url: canonical, dateModified: date, publisher: { '@id': 'https://theindustryguides.com/#organization' } });
+    out = out.replace(/<\/head>/i, `<script type="application/ld+json">${schema}</script>\n</head>`);
+  }
+  return out;
+}
+
+module.exports = { scrubText, scrubHtml, reviewClaims, stampPageDate };

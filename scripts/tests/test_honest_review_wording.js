@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { scrubText, scrubHtml, reviewClaims } = require('../lib/honest_review_wording');
+const { scrubText, scrubHtml, reviewClaims, stampPageDate } = require('../lib/honest_review_wording');
 const { recommendationOf } = require('../retrofit_recommendation_summary');
 
 const text = [
@@ -54,6 +54,18 @@ const page = (first) => `<h1>Articles</h1><p>${first}</p><p>Compare the written 
 for (const stamp of ['Last reviewed: 2026-08-26', 'Last updated: <time datetime="2026-08-26">2026-08-26</time>', 'Published 2026-08-26']) {
   assert.strictEqual(recommendationOf(`<div class="page-intro"><p>${stamp}</p></div>` + page(stamp)), 'Compare the written estimate from each provider before you book.', stamp);
 }
+// The build prints only a date the page already has, and never the day it ran.
+const canonical = 'https://theindustryguides.com/x/';
+const bare = '<html><head></head><body><main><p>x</p></main></body></html>';
+assert.strictEqual(stampPageDate(bare, { canonical }), bare, 'a page with no date was given one');
+const fromRecord = stampPageDate(bare, { canonical, recordedDate: '2026-06-19' });
+assert.ok(fromRecord.includes('data-review-date="true">Last updated: <time datetime="2026-06-19">'), fromRecord);
+assert.ok(fromRecord.includes('"dateModified":"2026-06-19"'));
+const declared = stampPageDate(bare.replace('</head>', '<script type="application/ld+json">{"dateModified":"2026-08-26"}</script></head>'), { canonical, recordedDate: '2026-06-19' });
+assert.ok(declared.includes('Last updated: <time datetime="2026-08-26">'), declared);
+for (const out of [fromRecord, declared]) assert.deepStrictEqual(reviewClaims(out), []);
+assert.ok(/if \(selfCanonical\) out = stampPageDate\(/.test(fs.readFileSync(path.resolve(__dirname, '../build_site.js'), 'utf8')), 'the build stamps pages some other way');
+
 // What a reader can actually be served: every tracked page or text file no redirect covers.
 const root = path.resolve(__dirname, '../..');
 const redirected = new Set();
