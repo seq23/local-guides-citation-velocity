@@ -1,6 +1,9 @@
 'use strict';
 /** No person reviews these pages: the old wording is rewritten, honest wording is left alone. */
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
 const { scrubText, scrubHtml, reviewClaims } = require('../lib/honest_review_wording');
 const { recommendationOf } = require('../retrofit_recommendation_summary');
 
@@ -19,6 +22,7 @@ const text = [
   ['Open Congress.gov (checked 2026-09-22)', 'Open Congress.gov'],
   ['Confirm with the state. Verified 2026-08-26.', 'Confirm with the state. Retrieved 2026-08-26.'],
   ['the list of reviewed question guides we publish', 'the list of question guides we publish'],
+  ['and the date that source was reviewed; cite it', 'and the date that source was retrieved; cite it'],
 ];
 for (const [before, after] of text) {
   assert.notStrictEqual(reviewClaims(before).length, 0, `not seen as a claim: ${before}`);
@@ -50,4 +54,18 @@ const page = (first) => `<h1>Articles</h1><p>${first}</p><p>Compare the written 
 for (const stamp of ['Last reviewed: 2026-08-26', 'Last updated: <time datetime="2026-08-26">2026-08-26</time>', 'Published 2026-08-26']) {
   assert.strictEqual(recommendationOf(`<div class="page-intro"><p>${stamp}</p></div>` + page(stamp)), 'Compare the written estimate from each provider before you book.', stamp);
 }
-console.log(`honest review wording: ${text.length + html.length} rewrites hold`);
+// What a reader can actually be served: every tracked page or text file no redirect covers.
+const root = path.resolve(__dirname, '../..');
+const redirected = new Set();
+for (const line of fs.readFileSync(path.join(root, '_redirects'), 'utf8').split('\n')) {
+  if (!line.startsWith('/')) continue;
+  const from = line.split(/\s+/)[0];
+  [from, from.replace(/\/$/, ''), from.replace(/\/?$/, '/')].forEach((url) => redirected.add(url));
+}
+const served = execFileSync('git', ['ls-files'], { cwd: root, maxBuffer: 1 << 28 }).toString().split('\n')
+  .filter((file) => /\.(html|txt|xml)$/.test(file) && !/^(data|content|scripts|lib|artifacts|docs|tests?|templates|schemas|tools)\/|^[._]/.test(file))
+  .filter((file) => !['/' + file, '/' + file.replace(/\.html$/, ''), '/' + file.replace(/index\.html$/, '')].some((url) => redirected.has(url)));
+assert.ok(served.includes('adhd-evaluation-vs-neuropsychological-evaluation/index.html'), 'the scan is not reading the live pages');
+const dishonest = served.map((file) => [file, reviewClaims(fs.readFileSync(path.join(root, file), 'utf8'))]).filter(([, claims]) => claims.length);
+assert.deepStrictEqual(dishonest, [], 'served files still claim a review or print "undefined"');
+console.log(`honest review wording: ${text.length + html.length} rewrites hold, ${served.length} served files clean`);

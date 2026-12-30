@@ -38,6 +38,7 @@ const TEXT_RULES = [
   // The fee figures were downloaded on that date; nobody verified them separately.
   [re(`\\bVerified (${D})`), 'Retrieved $1'],
   [/\breviewed question guides/g, 'question guides'],
+  [/the date that source was reviewed/g, 'the date that source was retrieved'],
 ];
 
 function scrubText(value) {
@@ -78,6 +79,7 @@ const CLAIMS = [
   ['checked_on_date', re(`(?<!own page\\s*)\\(checked ${D}\\)`)],
   ['verified_on_date', re(`\\bVerified ${D}`)],
   ['reviewed_list', /\breviewed question guides/],
+  ['reviewed_source_date', /date that source was reviewed/],
   // A date is not a recommendation.
   ['date_only_summary', /recommendation-summary__answer">\s*(?:Last (?:updated|reviewed)|Published):?\s*(?:<time[^>]*>)?\s*\d{4}-/],
   ['undefined_source', /— undefined/],
