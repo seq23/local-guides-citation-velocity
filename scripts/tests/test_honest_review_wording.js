@@ -116,4 +116,9 @@ const served = execFileSync('git', ['ls-files'], { cwd: root, maxBuffer: 1 << 28
 assert.ok(served.includes('adhd-evaluation-vs-neuropsychological-evaluation/index.html'), 'the scan is not reading the live pages');
 const dishonest = served.map((file) => [file, reviewClaims(fs.readFileSync(path.join(root, file), 'utf8'))]).filter(([, claims]) => claims.length);
 assert.deepStrictEqual(dishonest, [], 'served files still claim a review or print "undefined"');
+// The page writers must not hold wording the scrub retires, or a rebuild brings it back.
+for (const writer of ['scripts/apply_search_rescue.js', 'scripts/velocity_content_release.js', 'scripts/build_site.js']) {
+  const source = fs.readFileSync(path.join(root, writer), 'utf8');
+  assert.strictEqual(scrubHtml(source), source, `${writer} still writes retired review wording`);
+}
 console.log(`honest review wording: ${text.length + html.length} rewrites hold, ${served.length} served files clean`);
