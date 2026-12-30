@@ -451,7 +451,7 @@ function buildInsightInventory() {
         faqs: Array.isArray(page.sections) ? page.sections.slice(0, 5).map((section) => ({ question: section.visible_q || section.q, answer: stripTags(section.a || section.answer || '') })) : [],
         source_records: Array.isArray(page.source_records) ? page.source_records : [],
         source_urls: Array.isArray(page.source_urls) ? page.source_urls : [],
-        dated_primary_fact: page.dated_primary_fact || `Primary-source set reviewed ${page.date_modified || '2026-06-19'}.`,
+        dated_primary_fact: page.dated_primary_fact || '',
         checklist: Array.isArray(page.sections) ? page.sections.flatMap((section) => section.checklist || []).slice(0, 5) : [],
         red_flags: Array.isArray(page.sections) ? page.sections.flatMap((section) => section.red_flags || []).slice(0, 5) : [],
         citation_velocity_artifacts: Array.isArray(page.citation_velocity_artifacts) ? page.citation_velocity_artifacts : [],
@@ -597,7 +597,7 @@ function renderInsightPageBody(item) {
   const sourceRegistry = exists(SOURCE_REGISTRY_PATH) ? loadJson(SOURCE_REGISTRY_PATH) : { sources: [] };
   const sourceMap = new Map((sourceRegistry.sources || []).map((source)=>[source.source_id, source]));
   const sourceItems = (item.source_records || []).map((id)=>sourceMap.get(id)).filter(Boolean);
-  const sourceLinks = sourceItems.map((source)=>`<li><a href="${htmlEscape(source.url)}">${htmlEscape(source.publisher)}</a> <span class="muted">— reviewed ${htmlEscape(source.retrieved_at || dateModified)}</span></li>`).join('');
+  const sourceLinks = sourceItems.map((source)=>`<li><a href="${htmlEscape(source.url)}">${htmlEscape(source.publisher)}</a></li>`).join('');
 
   const howToSteps = atomHowToSteps(item.content_atom).slice(0, 8);
   if (howToSteps.length < 3) throw new Error(`Content atom for ${item.publish_path} did not produce three HowTo steps`);
@@ -686,7 +686,7 @@ function renderInsightPageBody(item) {
     <section class="card answer-box" data-direct-answer="true"><div class="badge">Direct answer</div><p>${htmlEscape(directAnswer)}</p></section>
     ${contentAtom}
     ${citationVelocityArtifacts}
-    ${sourceLinks && item.dated_primary_fact ? `<section class="card dated-fact"><div class="badge">Reviewed source fact</div><p>${htmlEscape(item.dated_primary_fact)}</p></section>` : ''}
+    ${sourceLinks && item.dated_primary_fact ? `<section class="card dated-fact"><div class="badge">Source fact</div><p>${htmlEscape(item.dated_primary_fact)}</p></section>` : ''}
     <section class="card provider-cta" data-provider-cta="after-decision-artifact"><div class="cta"><a class="primary" href="${htmlEscape(providerUrl)}">Find a Provider</a></div></section>
     ${item.disclaimer ? `<section class="card sensitivity-disclosure"><div class="badge">Important boundary</div><h2 class="h2" style="margin-top:8px">What this page cannot decide for you</h2><p>${htmlEscape(item.disclaimer)}</p></section>` : ''}
     <section class="card">

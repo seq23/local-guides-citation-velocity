@@ -142,7 +142,6 @@ function medicalWebPageNode({ siteBase, page, absUrl, dateModified }) {
     publisher: { '@id': `${siteBase}/#organization` },
     // The pages are decision-support: what to compare, what to verify, what to ask.
     // aspect names that honestly rather than implying diagnosis or treatment advice.
-    lastReviewed: dateModified,
     ...(MEDICAL_SPECIALTY[vertical] ? { specialty: MEDICAL_SPECIALTY[vertical] } : {})
   };
   if (prices.length && spec) {

@@ -87,8 +87,6 @@ function renderArtifact(artifact) {
     content = sources.length
       ? `<ul>${sources.map((source) => `<li><a href="${htmlEscape(source.url)}">${htmlEscape(source.label || source.url)}</a>${source.claim ? ` — ${htmlEscape(source.claim)}` : ''}</li>`).join('')}</ul>`
       : renderList(artifact.items, false);
-    if (artifact.reviewed_date) content += `<p class="muted small">Editorial review date: ${htmlEscape(artifact.reviewed_date)}</p>`;
-    if (artifact.recheck_date) content += `<p class="muted small">Policy/source recheck due: ${htmlEscape(artifact.recheck_date)}</p>`;
   } else {
     content = renderList(artifact.items, type === 'numbered_framework' || type === 'protocol');
   }

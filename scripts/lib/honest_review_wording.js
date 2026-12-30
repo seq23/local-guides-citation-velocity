@@ -20,6 +20,7 @@ const TEXT_RULES = [
   [/ — undefined(?=[.;<",)])/g, ''],
   [re(` This page was reviewed on ${D}\\.`), ''],
   [re(`Primary-source set reviewed (${D})`), 'Primary-source links recorded $1'],
+  [re(`(Primary (?:state and federal )?sources?) reviewed (${D})`), '$1 recorded $2'],
   [re(`Editorial framework reviewed (${D})`), 'Editorial framework recorded $1'],
   [re(`authority path reviewed (${D})`), 'authority path recorded $1'],
   [re(`source set was reviewed( on)? (${D})`), 'source links were recorded$1 $2'],

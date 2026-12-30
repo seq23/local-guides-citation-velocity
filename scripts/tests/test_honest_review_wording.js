@@ -6,12 +6,18 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { scrubText, scrubHtml, reviewClaims, stampPageDate } = require('../lib/honest_review_wording');
 const { recommendationOf } = require('../retrofit_recommendation_summary');
+const { medicalWebPageNode } = require('../lib/medical_schema');
+const { fieldSources } = require('../lib/insight_sources');
+const { renderCitationVelocityArtifacts } = require('../lib/citation_velocity_artifacts');
+const { buildInsightInventory, renderInsightPage } = require('../lib/publish_contract');
 
 const text = [
   ['National Institute of Mental Health — undefined.', 'National Institute of Mental Health.'],
   ['Primary-source set reviewed 2026-06-19: Congress.gov', 'Primary-source links recorded 2026-06-19: Congress.gov'],
   ['Alabama authority path reviewed 2026-06-19: CMS', 'Alabama authority path recorded 2026-06-19: CMS'],
   ['The source set was reviewed on 2026-06-19.', 'The source links were recorded on 2026-06-19.'],
+  ['Primary source reviewed 2026-06-19: FDA', 'Primary source recorded 2026-06-19: FDA'],
+  ['Primary state and federal sources reviewed 2026-06-19', 'Primary state and federal sources recorded 2026-06-19'],
   ['National Institute of Mental Health; reviewed 2026-06-19', 'National Institute of Mental Health'],
   ['CMS (Reviewed 2026-06-19)', 'CMS'],
   ['a year. Reviewed 2026-06-19.</p>', 'a year.</p>'],
@@ -65,6 +71,22 @@ const declared = stampPageDate(bare.replace('</head>', '<script type="applicatio
 assert.ok(declared.includes('Last updated: <time datetime="2026-08-26">'), declared);
 for (const out of [fromRecord, declared]) assert.deepStrictEqual(reviewClaims(out), []);
 assert.ok(/if \(selfCanonical\) out = stampPageDate\(/.test(fs.readFileSync(path.resolve(__dirname, '../build_site.js'), 'utf8')), 'the build stamps pages some other way');
+
+// The generators, run, not read: whatever they render may not bring the claims back.
+const day = '2026-06-19';
+const rendered = {
+  medical_schema: JSON.stringify(medicalWebPageNode({ siteBase: 'https://theindustryguides.com', page: { title: 'x', vertical: 'trt' }, absUrl: canonical, dateModified: day })),
+  insight_sources: fieldSources('/insights/personal-injury-x/'),
+  source_block: renderCitationVelocityArtifacts([{ type: 'source_block', title: 'Sources', sources: [{ url: canonical, label: 'x' }], reviewed_date: day, recheck_date: day }]),
+};
+const insights = buildInsightInventory().filter((item) => (item.source_records || []).length);
+assert.ok(insights.length, 'no insight page with sources to render');
+insights.forEach((item) => { rendered[item.slug] = renderInsightPage(item); });
+for (const [name, out] of Object.entries(rendered)) {
+  assert.ok(out && out.includes('http'), `${name} rendered nothing`);
+  assert.deepStrictEqual(reviewClaims(out), [], `${name} renders a review claim`);
+}
+assert.ok(!/(Verified|Checked) \$\{VERIFIED\}/.test(fs.readFileSync(path.resolve(__dirname, '../apply_medicaid_dental_fee_data.js'), 'utf8')), 'the dental builder says a person verified something');
 
 // What a reader can actually be served: every tracked page or text file no redirect covers.
 const root = path.resolve(__dirname, '../..');
