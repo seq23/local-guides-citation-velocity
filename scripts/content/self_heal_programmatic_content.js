@@ -5,12 +5,12 @@ const path=require('path');
 const crypto=require('crypto');
 const {deriveContentAtom}=require('../lib/content_atom');
 const ROOT=path.resolve(__dirname,'../..');
-// SOURCE_DATE, when a caller sets it, is the date of this review. Without it a
-// repair is not a new review: every record keeps the date it already carries.
-// Only a record that has never been dated gets today.
+// A repair is not a review. Every record keeps the date it already carries;
+// SOURCE_DATE (the release date a lane sets) only dates a record that has never
+// been dated. Nothing here may say a person checked a page.
 const SOURCE_DATE=String(process.env.SOURCE_DATE||'');
 const TODAY=new Date().toISOString().slice(0,10);
-const dated=(existing)=>SOURCE_DATE||existing||TODAY;
+const dated=(existing)=>existing||SOURCE_DATE||TODAY;
 const read=(p)=>JSON.parse(fs.readFileSync(path.join(ROOT,p),'utf8'));
 const write=(p,v)=>{const out=path.join(ROOT,p);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(v,null,2)+'\n');};
 const hash=(s)=>parseInt(crypto.createHash('sha256').update(String(s)).digest('hex').slice(0,8),16);
@@ -78,16 +78,22 @@ const WRITTEN=require('../../data/content/state_family_answers.json');
 
 function format(template,state,conf){return template.replaceAll('{state}',state.name).replaceAll('{authority}',conf.authority.replaceAll('{state}',state.name)).replaceAll('{focus}',conf.focus);}
 const written=(page,text)=>text.replaceAll('{state}',page.state.name);
-function artifactFor(page,conf,reviewed){
+function artifactFor(page,conf,retrieved){
  const rows=[
   ['Authority path',format(conf.authority,page.state,conf),format(conf.selector,page.state,conf)],
   ['Decision scope',page.title,`Verify ${conf.focus}.`],
-  ['Evidence record',`Reviewed ${reviewed}`,`Save the authority URL, operative page, review date, and any provider response.`],
+  ['Evidence record',`Source links recorded ${retrieved}`,`Save the authority URL, operative page, review date, and any provider response.`],
   ['Provider handoff','Find a Provider','Continue only after the authority check and carry the verified facts into the provider conversation.']
  ];
  return [{type:'comparison_table',title:`${page.state.name} ${page.page_family.replaceAll('-',' ')} Evidence Map`,intro:`A state-specific four-layer verification map for ${page.title}.`,headers:['Layer','State-specific record','Completion standard'],rows}];
 }
-function sourceFact(page,conf,reviewed){return `${page.state.name} authority path reviewed ${reviewed}: ${format(conf.authority,page.state,conf)}. The page publishes no unverified state deadline, price, provider count, coverage promise, or prescribing conclusion.`;}
+function sourceFact(page,conf,retrieved){return `${page.state.name} authority path: ${format(conf.authority,page.state,conf)}. Source links recorded ${retrieved}. The page publishes no unverified state deadline, price, provider count, coverage promise, or prescribing conclusion.`;}
+// The date the oldest cited source link was recorded, read from the registry.
+function retrievedOn(page,ids){
+ const days=ids.map((id)=>{const day=String(sourceMap.get(id)?.retrieved_at||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw new Error(`${page.slug}: source ${id} has no retrieved_at`);return day;});
+ if(!days.length)throw new Error(`${page.slug}: no cited sources`);
+ return days.sort()[0];
+}
 function projectedWords(page){return [page.title,page.description,page.dated_primary_fact,...page.sections.flatMap(s=>[s.q,s.a,...s.checklist,...s.red_flags])].join(' ').trim().split(/\s+/).filter(Boolean).length;}
 
 const src=read('data/evidence/source_registry.json');
@@ -114,15 +120,15 @@ let repaired=0,skipped=0;
 for(const page of payload.pages){
  const conf=FAMILY[page.page_family];
  if(!conf||!page.state){skipped++;continue;}
- const reviewed=dated(page.state_authority?.reviewed_at);
  const modified=dated(page.date_modified);
  const repairedAt=dated(page.self_healing?.repaired_at);
  const priorSections=page.sections||[];
  page.source_records=[...conf.sources];
+ const retrieved=retrievedOn(page,page.source_records);
  const resolvedAuthority=authorityResolution(page,conf);
- page.state_authority={...resolvedAuthority,selection_instruction:format(conf.selector,page.state,conf),reviewed_at:reviewed,recheck_policy:'Recheck before each substantive release and at least every 90 days.',direct_state_authority:resolvedAuthority.resolution_type.startsWith('DIRECT_')};
+ page.state_authority={...resolvedAuthority,selection_instruction:format(conf.selector,page.state,conf),direct_state_authority:resolvedAuthority.resolution_type.startsWith('DIRECT_')};
  page.description=written(page,WRITTEN[page.page_family].description);
- page.dated_primary_fact=sourceFact(page,conf,reviewed);
+ page.dated_primary_fact=sourceFact(page,conf,retrieved);
  page.sections=conf.questions.map((q,index)=>{
   const question=format(q,page.state,conf);
   const answer=written(page,WRITTEN[page.page_family].answers[index]);
@@ -134,7 +140,7 @@ for(const page of payload.pages){
   section.content_atom.source_basis={method:'state_authority_evidence_map',source_route:`${page.slug}#faq-${index+1}`,source_fields:['state_authority','source_records','dated_primary_fact','sections'],factual_claim_scope:'State-specific authority routing, evidence capture, and provider-selection questions. No unsupported numeric or legal conclusion.'};
   return section;
  });
- page.citation_velocity_artifacts=artifactFor(page,conf,reviewed);
+ page.citation_velocity_artifacts=artifactFor(page,conf,retrieved);
  const redFlags=[`A ${page.state.name} claim with no source date`,`A provider who will not identify the governing authority`,`A price, deadline, or eligibility statement presented as universal`];
  const framework={title:`${page.state.name} ${page.page_family.replaceAll('-',' ')} Verification Protocol`,checklist:[format(conf.selector,page.state,conf),`Confirm ${conf.focus}.`,`Record the operative source, review date, and any exception.`,`Use Find a Provider for the local next step.`],red_flags:redFlags};
  page.content_atom=deriveContentAtom(framework,{sourceRoute:page.slug,title:page.title});
@@ -158,8 +164,6 @@ for(const page of payload.pages){
   resolution_type:page.state_authority.resolution_type,
   selection_instruction:page.state_authority.selection_instruction,
   source_records:[...page.source_records],
-  reviewed_at:page.state_authority.reviewed_at,
-  recheck_policy:page.state_authority.recheck_policy,
   direct_state_authority:Boolean(page.state_authority.direct_state_authority)
  });
 }
@@ -170,4 +174,10 @@ const stateSourceRegistry={schema_version:'3.0',reviewed_at:dated(priorStateRegi
 write('data/evidence/state_source_registry.json',stateSourceRegistry);
 write('data/page_families/velocity_page_specs.json',payload);
 write('artifacts/validation/programmatic-self-heal.json',{status:'PASS',repaired,skipped,source_count:src.count,effective_date:payload.effective_date});
+// The state rows above are rebuilt from the page specs, which do not hold the
+// Medicaid fee rows. Put them back here so a repair committed without a build
+// cannot drop them.
+if(payload.pages.some((page)=>page.page_family==='DENTISTRY-STATE-MEDICAID')){
+ require('child_process').execFileSync(process.execPath,[path.join(__dirname,'../apply_medicaid_dental_fee_data.js')],{env:{...process.env,ALLOW_CANONICAL_DATA_REGEN:'1'},stdio:'inherit'});
+}
 console.log(`PROGRAMMATIC SELF-HEAL COMPLETE: ${repaired} state pages repaired; ${skipped} non-state support pages preserved.`);

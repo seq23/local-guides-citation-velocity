@@ -4,12 +4,12 @@ const fs=require('fs');
 const path=require('path');
 const {deriveContentAtom}=require('../lib/content_atom');
 const ROOT=path.resolve(__dirname,'../..');
-// SOURCE_DATE, when a caller sets it, is the date of this review. Without it a
-// repair is not a new review: every page keeps the date it already carries.
-// Only a page that has never been dated gets today.
+// A repair is not a review. A page keeps the date it already carries, even in a
+// release run that sets SOURCE_DATE; only a page never dated gets the run's date.
+// The one date printed about sources is when the registry retrieved the links.
 const SOURCE_DATE=String(process.env.SOURCE_DATE||'');
 const TODAY=new Date().toISOString().slice(0,10);
-const dated=(existing)=>SOURCE_DATE||existing||TODAY;
+const dated=(existing)=>existing||SOURCE_DATE||TODAY;
 const read=(rel)=>JSON.parse(fs.readFileSync(path.join(ROOT,rel),'utf8'));
 const write=(rel,value)=>{const out=path.join(ROOT,rel);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(value,null,2)+'\n');};
 const words=(value)=>String(value||'').trim().split(/\s+/).filter(Boolean).length;
@@ -23,15 +23,26 @@ function sourceRows(page){
   for(const id of page.source_records||[])if(!sourceMap.has(id))missingSources.push(`${page.slug}:${id}`);
   return rows;
 }
-function answerSet(page,rows,reviewed){
+// A registry row may have no title. Readers get what it does have: never an
+// internal source id, never the word "undefined".
+const text=(value)=>String(value||'').trim();
+const sourceTitle=(row)=>text(row.title)||text(row.authority_scope);
+const sourceName=(row,separator)=>[text(row.publisher),sourceTitle(row)].filter(Boolean).join(separator);
+function retrievedOn(page,rows){
+  const dates=rows.map((row)=>text(row.retrieved_at));
+  if(dates.some((date)=>!/^\d{4}-\d{2}-\d{2}$/.test(date)))throw new Error(`${page.slug}: a cited source has no retrieval date in the registry`);
+  if(rows.some((row)=>!sourceName(row,': ')))throw new Error(`${page.slug}: a cited source has neither a publisher nor a title`);
+  return dates.sort()[0];
+}
+function answerSet(page,rows){
   const topic=String(page.title||'this question').trim().replace(/[?]+$/,'');
   const lead=rows[0];
-  const sourceLabel=lead?[lead.publisher,lead.title||lead.authority_scope||lead.source_id].filter(Boolean).join(': '):'the governing primary source';
+  const sourceLabel=lead?sourceName(lead,': '):'the governing primary source';
   const sourceUrl=lead?.url||'';
   return [
     {
       q:page.title,
-      a:`For “${topic}” begin with ${sourceLabel} and confirm that it still governs the exact jurisdiction, service, and date involved. The source set was reviewed ${reviewed}, but the page does not turn a general rule into personal advice. Record the operative requirement, any exception, and the next verification step before choosing a provider.`,
+      a:`For “${topic}” begin with ${sourceLabel} and confirm that it still governs the exact jurisdiction, service, and date involved. This page does not turn a general rule into personal advice. Record the operative requirement, any exception, and the next verification step before choosing a provider.`,
       checklist:['Define the exact jurisdiction and decision','Open the named primary source','Record the operative date and exception','Carry the verified facts into Find a Provider'],
       red_flags:['The answer has no current source','A general summary is presented as personal advice','The jurisdiction or effective date is missing']
     },
@@ -61,7 +72,7 @@ function answerSet(page,rows,reviewed){
     },
     {
       q:`What source-ready summary should I keep for ${topic}?`,
-      a:`For “${topic},” keep a short source-ready summary that names the question, lists the authority links reviewed, records the date ${reviewed}, and separates verified source facts from questions that still need professional review. This prevents the page from becoming a generic answer and gives each future update a concrete comparison point before publication.`,
+      a:`For “${topic},” keep a short source-ready summary that names the question, lists the authority links reviewed, records the date you checked them, and separates verified source facts from questions that still need professional review. This prevents the page from becoming a generic answer and gives each future update a concrete comparison point before publication.`,
       checklist:['Name the exact user decision','List the source links reviewed','Record the review date','Separate verified facts from professional questions'],
       red_flags:['The summary can be reused unchanged on another page','The review date is missing','The source facts and provider advice are mixed together']
     }
@@ -71,27 +82,28 @@ function repairPage(page){
   if(page.velocity_only_program!=='AUTOMATIC_PUBLIC_SIGNAL_RELEASE')return false;
   const rows=sourceRows(page);
   if(!rows.length)throw new Error(`${page.slug}: automatic page has no admitted source record`);
-  const reviewed=dated(page.self_healing?.repaired_at||page.date_modified);
-  const modified=SOURCE_DATE||page.date_modified||reviewed;
+  const retrieved=retrievedOn(page,rows.slice(0,3));
+  const repairedAt=dated(page.self_healing?.repaired_at||page.date_modified);
+  const modified=dated(page.date_modified);
   const priorSections=page.sections||[];
-  const raw=answerSet(page,rows,reviewed);
+  const raw=answerSet(page,rows);
   page.sections=raw.map((section,index)=>{
-    const enriched={...section,visible_q:section.q,date_modified:SOURCE_DATE||priorSections[index]?.date_modified||modified};
+    const enriched={...section,visible_q:section.q,date_modified:priorSections[index]?.date_modified||modified};
     enriched.content_atom=deriveContentAtom(enriched,{sourceRoute:`${page.slug}#faq-${index+1}`,title:section.q});
     enriched.content_atom.source_basis={method:'automatic_velocity_source_repair',source_route:`${page.slug}#faq-${index+1}`,source_fields:['source_records','source_urls','dated_primary_fact','sections'],factual_claim_scope:'Source-orientation and decision-support synthesis; no unsupported legal, medical, price, deadline, provider-count, or outcome claim.'};
     return enriched;
   });
   page.source_urls=rows.map((row)=>row.url).filter(Boolean);
-  page.dated_primary_fact=`Primary-source set reviewed ${reviewed}: ${rows.slice(0,3).map((row)=>`${row.publisher} — ${row.title}`).join('; ')}.`;
+  page.dated_primary_fact=`Primary-source links retrieved ${retrieved}: ${[...new Set(rows.slice(0,3).map((row)=>sourceName(row,' — ')))].join('; ')}.`;
   page.bodyHtml=page.sections[0].a;
   page.description=`${page.title} A source-first answer with five visible FAQs, a defensible verification framework, and a direct Find a Provider route.`;
-  page.citation_velocity_artifacts=[{type:'comparison_table',title:`${page.title.replace(/[?]+$/,'')} Verification Map`,intro:'Use the same evidence fields before comparing providers or next steps.',headers:['Layer','What to verify','Stop condition'],rows:[['Authority',rows[0].title,'Publisher, jurisdiction, or current date cannot be confirmed'],['Decision',page.title,'The exact question or required outcome is still vague'],['Provider','Credentials, written scope, timing, and costs','Terms remain verbal or cannot be verified'],['Handoff','Find a Provider','The destination does not match the page vertical']]}];
+  page.citation_velocity_artifacts=[{type:'comparison_table',title:`${page.title.replace(/[?]+$/,'')} Verification Map`,intro:'Use the same evidence fields before comparing providers or next steps.',headers:['Layer','What to verify','Stop condition'],rows:[['Authority',sourceTitle(rows[0])||text(rows[0].publisher),'Publisher, jurisdiction, or current date cannot be confirmed'],['Decision',page.title,'The exact question or required outcome is still vague'],['Provider','Credentials, written scope, timing, and costs','Terms remain verbal or cannot be verified'],['Handoff','Find a Provider','The destination does not match the page vertical']]}];
   const framework={title:`${page.title.replace(/[?]+$/,'')} Source-First Decision Framework`,checklist:page.sections.flatMap((s)=>s.checklist).slice(0,8),red_flags:page.sections.flatMap((s)=>s.red_flags).slice(0,8)};
   page.content_atom=deriveContentAtom(framework,{sourceRoute:page.slug,title:page.title});
   page.content_atom.source_basis={method:'automatic_velocity_source_repair',source_route:page.slug,source_fields:['source_records','source_urls','dated_primary_fact','citation_velocity_artifacts','sections'],factual_claim_scope:'Source-orientation and decision-support synthesis; unsupported factual conclusions are prohibited.'};
   page.date_modified=modified;
   const projected=words([page.title,page.description,page.bodyHtml,page.dated_primary_fact,...page.sections.flatMap((s)=>[s.q,s.a,...s.checklist,...s.red_flags])].join(' '));
-  page.self_healing={version:'2.1',status:'REPAIRED_AND_RESCORED',stage:'SOURCE_READY',projected_word_count:projected,repaired_at:reviewed,repair_strategy:'AUTOMATIC_VELOCITY_SOURCE_REPAIR'};
+  page.self_healing={version:'2.1',status:'REPAIRED_AND_RESCORED',stage:'SOURCE_READY',projected_word_count:projected,repaired_at:repairedAt,repair_strategy:'AUTOMATIC_VELOCITY_SOURCE_REPAIR'};
   repairedRoutes.add(page.slug);
   return true;
 }
