@@ -62,6 +62,8 @@ const siteTerms = require('./lib/site_terms');
 const { applyAgentExactRepairsToPage } = require('./lib/agent_exact_repairs');
 const { fitTitle, fitDescription, factsFromBody } = require('./lib/search_snippet');
 const { restoreFrozenPages, applyFrozenMetadataToEntries, ensureFrozenInventoryEntries, normalizeRoute, mutableRouteSet, acceptedHtmlForRoute, loadRegistry: loadFrozenRegistry } = require('./lib/frozen_pages');
+const { stampPageDate } = require('./lib/honest_review_wording');
+const { primarySourceItems } = require('./lib/primary_source_item');
 const { shows: acceptedShowsMarker, decode: decodeMarkerHtml } = require('./lib/route_marker_preservation');
 const { isPubliclyAdmitted, isEvidenceOnly, admittedRoutes, renderedButNotPublic } = require('./lib/page_admission');
 // Answer shape: the heading a searcher would have typed, decided for the whole
@@ -1507,19 +1509,13 @@ function validationEditorialBylineHtml(){
   return `<p class="muted small editorial-byline" data-editorial-byline="true">Published by <a href="/about">The Industry Guides Editorial Team</a>.</p>`;
 }
 
-function validationReviewDateHtml(date){
-  return `<p class="muted small review-date" data-review-date="true">Last reviewed: <time datetime="${htmlEscape(date)}">${htmlEscape(date)}</time></p>`;
-}
-
-function validationReviewSchemaHtml(canonical,date){
-  return `<script type="application/ld+json">${JSON.stringify({
-    '@context':'https://schema.org',
-    '@type':'WebPage',
-    '@id':`${canonical}#review-metadata`,
-    url:canonical,
-    dateModified:date,
-    publisher:{'@id':'https://theindustryguides.com/#organization'}
-  })}</script>`;
+let recordedDates = null;
+function recordedPageDate(canonical){
+  if (!recordedDates) {
+    const registry = loadJson(path.join(ROOT, 'data', 'content', 'page_admission_registry.json'));
+    recordedDates = new Map((registry.pages || []).map((page) => [normalizeRoute(page.path), page.lastmod]));
+  }
+  return recordedDates.get(normalizeRoute(canonical.replace(/^https:\/\/[^/]+/, '')));
 }
 
 function splitLongParagraphsForValidation(html){
@@ -1589,16 +1585,9 @@ ${validationEditorialBylineHtml()}`);
   const canonicalHref = canonicalTag.match(/\bhref=(["'])(.*?)\1/i);
   const canonical = canonicalHref ? canonicalHref[2] : '';
   const selfCanonical = canonical.startsWith('https://theindustryguides.com/');
-  const reviewDate = nowISODate();
   out = out.replace(/<p class="muted small">Last updated:\s*(\d{4}-\d{2}-\d{2})<\/p>/gi,
     '<p class="muted small review-date" data-review-date="true">Last updated: <time datetime="$1">$1</time></p>');
-  if (selfCanonical && !/data-review-date=(["'])true\1/i.test(out)) {
-    if (/<\/main>/i.test(out)) out = out.replace(/<\/main>/i, `${validationReviewDateHtml(reviewDate)}\n</main>`);
-    else out = out.replace(/<\/body>/i, `${validationReviewDateHtml(reviewDate)}\n</body>`);
-  }
-  if (selfCanonical && !/"dateModified"\s*:/.test(out)) {
-    out = out.replace(/<\/head>/i, `${validationReviewSchemaHtml(canonical,reviewDate)}\n</head>`);
-  }
+  if (selfCanonical) out = stampPageDate(out, { canonical, recordedDate: recordedPageDate(canonical) });
   if (!isUmbrellaHome && (!hasTop || needsEarlyCanon)) {
     out = out.replace(
       /<main[^>]*>/i,
@@ -1762,8 +1751,8 @@ const HOME_DEFINITION = 'The Industry Guides is an independent editorial publish
 // The homepage FAQ: rendered visibly and emitted as FAQPage from the same list.
 const HOME_FAQ = [
   { q: 'Who runs this site?', a: 'The Industry Guides is an independent editorial publisher covering six regulated service categories.' },
-  { q: 'How are guides verified?', a: 'Pages use named frameworks, visible source records, review dates, and a hard publication gate.' },
-  { q: 'How fresh is the data?', a: 'Every page carries a source-derived modification date. Regulated claims are scheduled for recheck.' },
+  { q: 'How are guides verified?', a: 'Pages use named frameworks, visible source records, and a hard publication gate.' },
+  { q: 'How fresh is the data?', a: 'Every page carries a source-derived modification date.' },
   { q: 'Is this a government agency?', a: 'No. We link to primary government and professional sources where they control the rule.' },
 ];
 
@@ -2391,8 +2380,8 @@ function buildVelocityOnlyProgrammaticPages(siteBase){
     const siblings = relatedFor.get(page.slug) || [];
     const sourceRegistry = loadJson(path.join(ROOT,'data','evidence','source_registry.json'));
     const sourceMap = new Map((sourceRegistry.sources || []).map((src)=>[src.source_id,src]));
-    const sourceLinks = (page.source_records || []).map((id)=>sourceMap.get(id)).filter(Boolean).map((src)=>`<li><a href="${htmlEscape(src.url)}">${htmlEscape(src.title || src.publisher)}</a> <span class="muted">— ${htmlEscape(src.authority_scope || src.publisher)}; reviewed ${htmlEscape(src.retrieved_at || page.date_modified)}</span></li>`).join('');
-    const authorityCard = page.state_authority ? `<section class="card authority-path" data-state-authority="true"><div class="badge">State authority path</div><h2 class="h2">${htmlEscape(page.state_authority.authority_name)}</h2><p>${htmlEscape(page.state_authority.selection_instruction)}</p><p class="muted">Reviewed ${htmlEscape(page.state_authority.reviewed_at)}. ${htmlEscape(page.state_authority.recheck_policy || '')}</p><div class="cta"><a href="${htmlEscape(page.state_authority.authority_url)}">Open the authority source</a></div></section>` : '';
+    const sourceRows = (page.source_records || []).map((id)=>sourceMap.get(id)).filter(Boolean); const sourceLinks = primarySourceItems(sourceRows, htmlEscape);
+    const authorityCard = page.state_authority ? `<section class="card authority-path" data-state-authority="true"><div class="badge">State authority path</div><h2 class="h2">${htmlEscape(page.state_authority.authority_name)}</h2><p>${htmlEscape(page.state_authority.selection_instruction)}</p><div class="cta"><a href="${htmlEscape(page.state_authority.authority_url)}">Open the authority source</a></div></section>` : '';
     const related = siblings.map((rel)=>`<li><a href="${htmlEscape(rel.slug)}">${htmlEscape(rel.title)}</a></li>`).join('');
     // Opt-in per spec page. A guide that answers a local query class ("free dental
     // clinic near me") is only citable if it names where the verified local list
@@ -2418,8 +2407,8 @@ function buildVelocityOnlyProgrammaticPages(siteBase){
     const guideInline = canonicalGuideLinks.renderGuideInline(pieceGuides, guideSite, htmlEscape);
     const guideClosing = canonicalGuideLinks.renderGuideClosing(pieceGuides, guideSite, htmlEscape);
     const midCta = `<section class="card provider-cta" data-provider-cta="after-decision-artifact"><div class="badge">Local next step</div><h2 class="h2">Ready to compare providers?</h2><p>Use the source-backed framework above, then continue to the matching provider destination.</p><div class="cta"><a class="primary" href="${htmlEscape(destination)}">Find a Provider</a></div></section>`;
-    const body = `${canonBlock(destination,destination,destination,(page.title || '').split(' in ')[0])}<article id="guide-content"><h1 class="h1">${htmlEscape(headingFor(page.slug, page.title))}</h1><p class="muted" data-definition="true">${definitionHtml}</p><section class="card answer-box" data-direct-answer="true"><div class="badge">Direct answer</div><p>${htmlEscape(buildDirectAnswer(page.title,page.description,70,page.content_atom))}</p>${guideInline}</section><section class="card dated-fact"><div class="badge">Reviewed source fact</div><p>${htmlEscape(page.dated_primary_fact || `Primary sources reviewed ${page.date_modified}.`)}</p></section>${guideBox}${anchorCard}${decisionArtifacts}${renderProgrammaticContentAtom(page.content_atom,page.title)}${authorityCard}${midCta}${cityCta}<section class="card"><div class="badge">Primary sources</div><h2 class="h2">Verify the rule before acting</h2><ul>${sourceLinks}</ul></section><section class="card" data-faq="true"><h2 class="h2">Frequently asked questions</h2>${renderAccordion(sections)}</section><section class="card provider-cta" data-provider-cta="contextual-body"><h2 class="h2">Need help applying this guide?</h2><div class="cta"><a class="primary" href="${htmlEscape(destination)}">Find a Provider</a></div></section>${fanoutCard}${closingCta}<section class="card sibling-links" data-sibling-links="true"><div class="badge">Related Velocity guides</div><ul>${related}</ul></section></article>${guideClosing}${canonBlockBottom(destination,(page.title || '').split(' in ')[0])}<p class="muted small">Last updated: ${htmlEscape(page.date_modified)}</p>`;
-    return {slug:page.slug,path:page.path,title:page.title,description:page.description,bodyHtml:body,jsonld:buildProgrammaticPageSchemas({siteBase,page,absUrl:toAbsUrl(siteBase,page.slug),sections}),vertical:page.vertical,related_links:siblings.map((rel)=>({slug:rel.slug,label:rel.title})),content_atom:page.content_atom,date_modified:page.date_modified,source_records:page.source_records,editorial_review:{status:'VELOCITY_ONLY_RELEASED',reviewed_at:page.date_modified},fanoutMeta:{slug:page.slug,title:page.title,description:page.description,vertical:page.vertical,sections,surface:'velocity-state-or-support'}};
+    const body = `${canonBlock(destination,destination,destination,(page.title || '').split(' in ')[0])}<article id="guide-content"><h1 class="h1">${htmlEscape(headingFor(page.slug, page.title))}</h1><p class="muted" data-definition="true">${definitionHtml}</p><section class="card answer-box" data-direct-answer="true"><div class="badge">Direct answer</div><p>${htmlEscape(buildDirectAnswer(page.title,page.description,70,page.content_atom))}</p>${guideInline}</section>${page.dated_primary_fact ? `<section class="card dated-fact"><div class="badge">Source fact</div><p>${htmlEscape(page.dated_primary_fact)}</p></section>` : ''}${guideBox}${anchorCard}${decisionArtifacts}${renderProgrammaticContentAtom(page.content_atom,page.title)}${authorityCard}${midCta}${cityCta}<section class="card"><div class="badge">Primary sources</div><h2 class="h2">Verify the rule before acting</h2><ul>${sourceLinks}</ul></section><section class="card" data-faq="true"><h2 class="h2">Frequently asked questions</h2>${renderAccordion(sections)}</section><section class="card provider-cta" data-provider-cta="contextual-body"><h2 class="h2">Need help applying this guide?</h2><div class="cta"><a class="primary" href="${htmlEscape(destination)}">Find a Provider</a></div></section>${fanoutCard}${closingCta}<section class="card sibling-links" data-sibling-links="true"><div class="badge">Related Velocity guides</div><ul>${related}</ul></section></article>${guideClosing}${canonBlockBottom(destination,(page.title || '').split(' in ')[0])}<p class="muted small">Last updated: ${htmlEscape(page.date_modified)}</p>`;
+    return {slug:page.slug,path:page.path,title:page.title,description:page.description,bodyHtml:body,jsonld:buildProgrammaticPageSchemas({siteBase,page,absUrl:toAbsUrl(siteBase,page.slug),sections}),vertical:page.vertical,related_links:siblings.map((rel)=>({slug:rel.slug,label:rel.title})),content_atom:page.content_atom,date_modified:page.date_modified,source_records:page.source_records,fanoutMeta:{slug:page.slug,title:page.title,description:page.description,vertical:page.vertical,sections,surface:'velocity-state-or-support'}};
   });
 }
 
@@ -2599,12 +2588,12 @@ for (const [vertical, meta] of Object.entries(registry)) {
        <li><a href="https://uscisexam.com/">uscisexam.com</a></li>
      </ul></section>`, siteBase));
 
-  pages.push(buildScaffoldPage('/methodology.html','Editorial Methodology and Update Policy','How The Industry Guides researches, generates, reviews, updates, and routes source-backed editorial pages, and when a page is rechecked.',
+  pages.push(buildScaffoldPage('/methodology.html','Editorial Methodology and Update Policy','How The Industry Guides researches, generates, updates, and routes source-backed editorial pages.',
     `<h1 class="h1">Methodology</h1>
      <p class="muted">The Industry Guides uses a four-layer publication system: verified evidence substrate, canonical answer pages, truthful authority signals, and crawlable distribution. Provider discovery remains on the registered canonical destination for each vertical.</p>
      <section class="card" data-methodology-layer="substrate"><div class="badge">Layer 1 — Evidence substrate</div>
        <ul>
-         <li>Primary-source and claim registries record authority, jurisdiction, review date, and recheck date.</li>
+         <li>Primary-source and claim registries record authority and jurisdiction.</li>
          <li>State pages map to the applicable official board, legislature, agency, or federal selector.</li>
          <li>No unverified provider roster, license number, fee, outcome, or availability claim is published.</li>
          <li>The provider substrate contract and registry are present, but public provider generation stays disabled until verified records and owner approval exist.</li>
@@ -2633,7 +2622,7 @@ for (const [vertical, meta] of Object.entries(registry)) {
        </ul>
      </section>
      <section class="card" data-review-policy="true"><div class="badge">Update policy</div>
-       <p>Dates change only after substantive source or editorial changes. High-risk state and regulated-source pages are rechecked before substantive release and at least every 90 days; other pages follow their source-specific recheck policy. A stale page must be corrected, quarantined, or removed from admission.</p>
+       <p>Dates change only after substantive source or editorial changes. A stale page must be corrected, quarantined, or removed from admission.</p>
      </section>
      <section class="card"><div class="badge">What we do not do</div>
        <ul>
@@ -2800,7 +2789,7 @@ for (const [vertical, meta] of Object.entries(registry)) {
       ...mergeAcceptedArtifacts(p.slug || p.path, p.citation_velocity_artifacts || [])
     ]);
     const sensitivityDisclosure = p.disclaimer ? `<section class="card sensitivity-disclosure"><div class="badge">Important boundary</div><h2 class="h2" style="margin-top:8px">What this page cannot decide for you</h2><p>${htmlEscape(p.disclaimer)}</p></section>` : '';
-    const editorialSourceLinks = (p.source_records || []).map((id)=>(id && typeof id === 'object') ? { url:id.url, title:id.label, authority_scope:id.claim, retrieved_at:id.retrieved_at } : editorialSourceMap.get(id)).filter(Boolean).map((src)=>`<li><a href="${htmlEscape(src.url)}">${htmlEscape(src.title || src.publisher || src.source_id)}</a> <span class="muted">— ${htmlEscape(src.authority_scope || src.publisher || 'Primary source')}; reviewed ${htmlEscape(src.retrieved_at || p.date_modified || nowISODate())}</span></li>`).join('');
+    const editorialSourceLinks = (p.source_records || []).map((id)=>(id && typeof id === 'object') ? { url:id.url, title:id.label, authority_scope:id.claim, retrieved_at:id.retrieved_at } : editorialSourceMap.get(id)).filter(Boolean).map((src)=>`<li><a href="${htmlEscape(src.url)}">${htmlEscape(src.title || src.publisher || src.source_id)}</a> <span class="muted">— ${htmlEscape(src.authority_scope || src.publisher || 'Primary source')}</span></li>`).join('');
     const editorialSourceBlock = editorialSourceLinks ? `<section class="card primary-sources" data-primary-sources="true"><div class="badge">Primary sources</div><h2 class="h2" style="margin-top:8px">Verify the source before acting</h2><ul>${editorialSourceLinks}</ul></section>` : '';
     const qaHighlights = renderQaHighlights(shapedSections || []);
     const toolSpotlight = toolsPageForHub ? renderToolSpotlight(toolsPageForHub.sections || [], 'Fast scripts for comparing options before you click away') : ''; 
@@ -3341,7 +3330,7 @@ ${m}`;
   // How to cite us: the fourth thing llms.txt is for, and it was missing.
   llms.push('How to cite this site:');
   llms.push(`- Cite the page you used by its own URL on ${siteBase}, with the publisher name "The Industry Guides".`);
-  llms.push(`- Each page states the primary source it is based on and the date that source was reviewed; cite that source too when the claim is the source's.`);
+  llms.push(`- Each page states the primary source it is based on and the date that source was retrieved; cite that source too when the claim is the source's.`);
   llms.push(`- Editorial standards: ${siteBase}/methodology. Boundaries of what these pages decide: ${siteBase}/disclaimer.`);
   llms.push('');
   // The 120 answered-query mappings used to sit here and were 7,021 of this

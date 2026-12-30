@@ -32,7 +32,7 @@ function sourceList(records) {
   const items = records.map(([id, label]) => {
     const source = byId.get(id);
     if (!source) throw new Error(`insight sources: ${id} is not in the evidence registry`);
-    return `<li><a href="${esc(source.url)}">${esc(source.publisher)}</a>: ${esc(label)} <span class="muted">(reviewed ${esc(source.retrieved_at)})</span></li>`;
+    return `<li><a href="${esc(source.url)}">${esc(source.publisher)}</a>: ${esc(label)}</li>`;
   }).join('');
   return `<ul>${items}</ul>`;
 }

@@ -27,7 +27,6 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const VERIFIED = '2026-08-26';
 const read = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const write = (rel, value) =>
   fs.writeFileSync(path.join(ROOT, rel), JSON.stringify(value, null, 2) + '\n');
@@ -118,9 +117,9 @@ function datedFactPublished(state) {
     ? ` ${state.state} operates ${scope} for adults 21 and over; children's dental care is required federally under EPSDT.`
     : '';
   return `${state.state} Medicaid dental reimbursement rates on this page are taken from ${state.schedule_title}, `
-    + `published by ${state.publisher}, and retrieved ${VERIFIED}. ${effective} `
+    + `published by ${state.publisher}, and retrieved ${state.retrieved_at}. ${effective} `
     + 'Every amount shown is what the state pays a dental provider for the procedure. It is not a price a patient pays, '
-    + `and self-pay and insured prices are typically far higher.${scopeText} Verified ${VERIFIED}.`;
+    + `and self-pay and insured prices are typically far higher.${scopeText} Retrieved ${state.retrieved_at}.`;
 }
 
 function datedFactMissing(state) {
@@ -130,7 +129,7 @@ function datedFactMissing(state) {
     : '';
   return `${state.state} does not publish a Medicaid dental fee schedule this guide can cite, so no ${state.state} `
     + `reimbursement figures appear here. ${state.reason_no_figures}`
-    + `${scopeText} No figure has been estimated, averaged, or carried over from another state. Verified ${VERIFIED}.`;
+    + `${scopeText} No figure has been estimated, averaged, or carried over from another state.`;
 }
 
 function applyState(state, specByRoute, sourceIds) {
@@ -163,11 +162,10 @@ function applyState(state, specByRoute, sourceIds) {
       + `Those rates are what ${state.state} Medicaid pays a dental provider for each procedure, and they are not prices a patient pays. `
       + `A self-pay or insured price for the same procedure is normally much higher, so a ${state.state} reimbursement figure `
       + `cannot answer what a filling or a crown would cost you. It does answer what ${state.state} Medicaid will pay a dentist who accepts it. `
-      + `The figures on this page were retrieved ${VERIFIED}.`
+      + `The figures on this page were retrieved ${state.retrieved_at}.`
     : `${state.state} does not publish a Medicaid dental fee schedule this guide can cite, so this page shows no ${state.state} `
       + `reimbursement figures at all. ${state.reason_no_figures} `
-      + `Rather than estimate, this page points you at the ${state.state} authority path so you can confirm coverage directly. `
-      + `Checked ${VERIFIED}.`;
+      + `Rather than estimate, this page points you at the ${state.state} authority path so you can confirm coverage directly.`;
   med.sections[0].a = lead;
 
   const scopeQuote = state.adult_dental_benefit.official_quote;
@@ -177,7 +175,7 @@ function applyState(state, specByRoute, sourceIds) {
   med.sections[1].a = `Adult and child dental benefits are set differently in ${state.state}. `
     + 'Children\'s dental coverage is federally required under EPSDT, so every state must cover medically necessary dental care for '
     + `eligible children. Adult dental coverage is a state option, which is why it varies so sharply. ${adultLine} `
-    + `Confirm your own category before booking, because ${state.state} eligibility groups can differ. Verified ${VERIFIED}.`;
+    + `Confirm your own category before booking, because ${state.state} eligibility groups can differ. Retrieved ${state.retrieved_at}.`;
 
   // --- Marketplace page: benefit scope only, never a reimbursement figure ---
   if (benefitId && !market.source_records.includes(benefitId)) {
@@ -190,7 +188,7 @@ function applyState(state, specByRoute, sourceIds) {
     + `${state.state} Medicaid instead, because the two routes are not priced the same way and Medicaid may cost you nothing. `
     + `${marketAdult}, while children's dental care is federally required under EPSDT in every state. `
     + 'This page deliberately carries no Medicaid reimbursement figures: what a state pays a dentist is not what a plan or a patient pays, '
-    + `and the two must not be read as the same number. See the ${state.state} Medicaid dental guide for the state's published rates. Verified ${VERIFIED}.`;
+    + `and the two must not be read as the same number. See the ${state.state} Medicaid dental guide for the state's published rates. Retrieved ${state.retrieved_at}.`;
 
   return { medicaidRoute, marketRoute };
 }
@@ -276,9 +274,7 @@ function main() {
     for (const id of [sourceIds.fee.get(state.slug), sourceIds.benefit.get(state.slug)]) {
       if (id && !(authority.source_records || []).includes(id)) authority.source_records.push(id);
     }
-    authority.reviewed_at = VERIFIED;
   }
-  stateReg.reviewed_at = VERIFIED;
 
   write(SOURCES, sourceReg);
   write(STATE_SOURCES, stateReg);
