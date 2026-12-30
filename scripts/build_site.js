@@ -63,6 +63,7 @@ const { applyAgentExactRepairsToPage } = require('./lib/agent_exact_repairs');
 const { fitTitle, fitDescription, factsFromBody } = require('./lib/search_snippet');
 const { restoreFrozenPages, applyFrozenMetadataToEntries, ensureFrozenInventoryEntries, normalizeRoute, mutableRouteSet, acceptedHtmlForRoute, loadRegistry: loadFrozenRegistry } = require('./lib/frozen_pages');
 const { stampPageDate } = require('./lib/honest_review_wording');
+const { primarySourceItems } = require('./lib/primary_source_item');
 const { shows: acceptedShowsMarker, decode: decodeMarkerHtml } = require('./lib/route_marker_preservation');
 const { isPubliclyAdmitted, isEvidenceOnly, admittedRoutes, renderedButNotPublic } = require('./lib/page_admission');
 // Answer shape: the heading a searcher would have typed, decided for the whole
@@ -2379,7 +2380,7 @@ function buildVelocityOnlyProgrammaticPages(siteBase){
     const siblings = relatedFor.get(page.slug) || [];
     const sourceRegistry = loadJson(path.join(ROOT,'data','evidence','source_registry.json'));
     const sourceMap = new Map((sourceRegistry.sources || []).map((src)=>[src.source_id,src]));
-    const sourceLinks = (page.source_records || []).map((id)=>sourceMap.get(id)).filter(Boolean).map((src)=>`<li><a href="${htmlEscape(src.url)}">${htmlEscape(src.title || src.publisher)}</a> <span class="muted">— ${htmlEscape(src.authority_scope || src.publisher)}</span></li>`).join('');
+    const sourceRows = (page.source_records || []).map((id)=>sourceMap.get(id)).filter(Boolean); const sourceLinks = primarySourceItems(sourceRows, htmlEscape);
     const authorityCard = page.state_authority ? `<section class="card authority-path" data-state-authority="true"><div class="badge">State authority path</div><h2 class="h2">${htmlEscape(page.state_authority.authority_name)}</h2><p>${htmlEscape(page.state_authority.selection_instruction)}</p><div class="cta"><a href="${htmlEscape(page.state_authority.authority_url)}">Open the authority source</a></div></section>` : '';
     const related = siblings.map((rel)=>`<li><a href="${htmlEscape(rel.slug)}">${htmlEscape(rel.title)}</a></li>`).join('');
     // Opt-in per spec page. A guide that answers a local query class ("free dental

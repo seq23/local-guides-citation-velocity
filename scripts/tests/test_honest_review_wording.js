@@ -10,6 +10,7 @@ const { medicalWebPageNode } = require('../lib/medical_schema');
 const { fieldSources } = require('../lib/insight_sources');
 const { renderCitationVelocityArtifacts } = require('../lib/citation_velocity_artifacts');
 const { buildInsightInventory, renderInsightPage } = require('../lib/publish_contract');
+const { primarySourceItems } = require('../lib/primary_source_item');
 
 const text = [
   ['National Institute of Mental Health — undefined.', 'National Institute of Mental Health.'],
@@ -87,6 +88,18 @@ for (const [name, out] of Object.entries(rendered)) {
   assert.deepStrictEqual(reviewClaims(out), [], `${name} renders a review claim`);
 }
 assert.ok(!/(Verified|Checked) \$\{VERIFIED\}/.test(fs.readFileSync(path.resolve(__dirname, '../apply_medicaid_dental_fee_data.js'), 'utf8')), 'the dental builder says a person verified something');
+
+// A source row names its publisher once. Printed twice it tripped the repeated-words check
+// once the review date no longer sat between the two copies.
+const agency = { url: canonical, title: 'Agency Name', publisher: 'Agency Name' };
+const row = (src) => primarySourceItems([src], String);
+assert.strictEqual(row(agency), `<li><a href="${canonical}">Agency Name</a></li>`);
+assert.ok(row({ ...agency, publisher: 'Other Body' }).includes('— Other Body</span>'), 'a different publisher was dropped');
+assert.ok(row({ ...agency, authority_scope: 'State rules' }).includes('— State rules</span>'), 'the scope was dropped');
+assert.ok(fs.readFileSync(path.resolve(__dirname, '../build_site.js'), 'utf8').includes('primarySourceItems(sourceRows, htmlEscape)'), 'build_site no longer uses the source row builder');
+const twins = primarySourceItems([{ ...agency, url: 'https://www.uscis.gov/n-400' }, { ...agency, url: 'https://www.uscis.gov/n-648/' }], String);
+assert.ok(twins.includes('>uscis.gov/n-400</a>') && twins.includes('>uscis.gov/n-648</a>'), 'two links with one name cannot be told apart');
+assert.ok(!twins.includes('Agency Name'), 'a shared name is printed beside each link again');
 
 // What a reader can actually be served: every tracked page or text file no redirect covers.
 const root = path.resolve(__dirname, '../..');
