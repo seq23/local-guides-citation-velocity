@@ -92,7 +92,7 @@ function directory(html, page, pages) {
   // b4: the opening paragraph answers "what is this page" in 40-60 words. Each of
   // the two directories says what only it holds, so they are not one stock line.
   const opening = isInsights
-    ? 'The Industry Guides insights directory is the list of reviewed question guides we publish across six fields: senior living, dentistry, personal injury, neuropsychological evaluations, testosterone care and USCIS medical exams. Each guide answers one question in its first paragraph, names and dates the source behind every fact, and links the next step for that field.'
+    ? 'The Industry Guides insights directory is the list of question guides we publish across six fields: senior living, dentistry, personal injury, neuropsychological evaluations, testosterone care and USCIS medical exams. Each guide answers one question in its first paragraph, names and dates the source behind every fact, and links the next step for that field.'
     : 'The Industry Guides atlas is the full map of every reviewed page on this site: the field hubs, the head-to-head comparisons, the state rules pages and the question guides. Use it when you know the topic but not the page; each entry opens a guide that answers first and names the source behind its facts.';
   const body = `<main id="main-content" class="container"><h1>${title}</h1>`
     + `<p>${escapeHtml(opening)}</p>`

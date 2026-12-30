@@ -2,6 +2,7 @@
 /** No person reviews these pages: the old wording is rewritten, honest wording is left alone. */
 const assert = require('assert');
 const { scrubText, scrubHtml, reviewClaims } = require('../lib/honest_review_wording');
+const { recommendationOf } = require('../retrofit_recommendation_summary');
 
 const text = [
   ['National Institute of Mental Health — undefined.', 'National Institute of Mental Health.'],
@@ -15,6 +16,9 @@ const text = [
   ['<td>Reviewed September 2026 — The Industry Guides Editorial Team</td>', '<td>Updated September 2026 — The Industry Guides Editorial Team</td>'],
   ['>Last reviewed September 2026 — x', '>Last updated September 2026 — x'],
   ['script — reviewed by [name], [credential], updated 2026</h2>', 'script</h2>'],
+  ['Open Congress.gov (checked 2026-09-22)', 'Open Congress.gov'],
+  ['Confirm with the state. Verified 2026-08-26.', 'Confirm with the state. Retrieved 2026-08-26.'],
+  ['the list of reviewed question guides we publish', 'the list of question guides we publish'],
 ];
 for (const [before, after] of text) {
   assert.notStrictEqual(reviewClaims(before).length, 0, `not seen as a claim: ${before}`);
@@ -35,7 +39,15 @@ const html = [
 for (const [before, after] of html) assert.strictEqual(scrubHtml(before), after);
 
 // Advice to the reader about reviewing things is not a claim about us.
-for (const fine of ['Highly Reviewed Dentists Near Me', 'before labs are reviewed', 'List the source links reviewed, records the date 2026-06-19', 'Verify what you reviewed by phone']) {
+for (const fine of ['Highly Reviewed Dentists Near Me', 'before labs are reviewed', 'List the source links reviewed, records the date 2026-06-19', 'Verify what you reviewed by phone', "read from the clinic's own page (checked 2026-10-09)."]) {
   assert.strictEqual(scrubHtml(fine), fine);
+  assert.deepStrictEqual(reviewClaims(fine), [], fine);
+}
+
+// A summary block that only repeats a date says nothing.
+assert.deepStrictEqual(reviewClaims('<p class="recommendation-summary__answer">Last updated: 2026-08-26</p>'), ['date_only_summary']);
+const page = (first) => `<h1>Articles</h1><p>${first}</p><p>Compare the written estimate from each provider before you book.</p>`;
+for (const stamp of ['Last reviewed: 2026-08-26', 'Last updated: <time datetime="2026-08-26">2026-08-26</time>', 'Published 2026-08-26']) {
+  assert.strictEqual(recommendationOf(`<div class="page-intro"><p>${stamp}</p></div>` + page(stamp)), 'Compare the written estimate from each provider before you book.', stamp);
 }
 console.log(`honest review wording: ${text.length + html.length} rewrites hold`);

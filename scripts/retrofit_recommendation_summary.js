@@ -94,6 +94,8 @@ const BOILERPLATE = [
   /^(the (full|definitive) local (guide|rules)|this article is a summary)/i,
   /^read the source-backed answer/i,
   /^browse (published|the full)/i,
+  // A date stamp is not an answer.
+  /^(last (updated|reviewed)|published)\s*:?\s*\d{4}-\d{2}-\d{2}/i,
 ];
 const isBoilerplate = (s) => BOILERPLATE.some((re) => re.test(String(s || '').trim()));
 

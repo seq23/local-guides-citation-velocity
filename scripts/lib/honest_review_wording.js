@@ -32,7 +32,12 @@ const TEXT_RULES = [
   [re(`(?<=[.)]) Reviewed ${D}\\.`), ''],
   // Attribution tails after a source name or link.
   [re(`\\s*(?:—|;) reviewed (?:${D})`), ''],
-  [re(`\\s*\\((?:[Rr]eviewed|checked) (?:${D})\\)`), ''],
+  [re(`\\s*\\([Rr]eviewed (?:${D})\\)`), ''],
+  // "(checked D)" stays only where it dates a page that was really read (the clinic pages).
+  [re(`(?<!own page\\s*)\\s*\\(checked (?:${D})\\)`), ''],
+  // The fee figures were downloaded on that date; nobody verified them separately.
+  [re(`\\bVerified (${D})`), 'Retrieved $1'],
+  [/\breviewed question guides/g, 'question guides'],
 ];
 
 function scrubText(value) {
@@ -70,7 +75,11 @@ const CLAIMS = [
   ['schema_last_reviewed', /"lastReviewed"/],
   ['editorial_review_date', /Editorial review date:/],
   ['review_promise', /at least every 90 days|source recheck due:/],
-  ['checked_on_date', re(`\\(checked ${D}\\)`)],
+  ['checked_on_date', re(`(?<!own page\\s*)\\(checked ${D}\\)`)],
+  ['verified_on_date', re(`\\bVerified ${D}`)],
+  ['reviewed_list', /\breviewed question guides/],
+  // A date is not a recommendation.
+  ['date_only_summary', /recommendation-summary__answer">\s*(?:Last (?:updated|reviewed)|Published):?\s*(?:<time[^>]*>)?\s*\d{4}-/],
   ['undefined_source', /— undefined/],
   ['reviewed_month', re(`[Rr]eviewed ${MONTH}`)],
   ['reviewed_by', /[Rr]eviewed by(?=<| \[)/],
