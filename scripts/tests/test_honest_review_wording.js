@@ -88,7 +88,7 @@ for (const [name, out] of Object.entries(rendered)) {
   assert.ok(out && out.includes('http'), `${name} rendered nothing`);
   assert.deepStrictEqual(reviewClaims(out), [], `${name} renders a review claim`);
 }
-assert.ok(!/(Verified|Checked) \$\{VERIFIED\}/.test(fs.readFileSync(path.resolve(__dirname, '../apply_medicaid_dental_fee_data.js'), 'utf8')), 'the dental builder says a person verified something');
+assert.ok(!/(Verified|Checked) \$\{/.test(fs.readFileSync(path.resolve(__dirname, '../apply_medicaid_dental_fee_data.js'), 'utf8')), 'the dental builder says a person verified something');
 
 // A source row names its publisher once. Printed twice it tripped the repeated-words check
 // once the review date no longer sat between the two copies.

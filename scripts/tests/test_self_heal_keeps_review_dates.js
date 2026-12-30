@@ -76,8 +76,24 @@ function keepsMedicaid(){
   const feeRows=()=>get('data/evidence/state_source_registry.json').states.flatMap((s)=>s.authorities).filter((a)=>a.source_records.some((id)=>id.startsWith('SRC-MEDICAID-FEE-'))).length;
   const before=feeRows();
   assert.ok(before>0,'the committed registry holds no Medicaid fee rows to guard');
+  // Give the registry its own review dates and the schedules their own
+  // retrieval date: a repair may move neither onto a date written into code.
+  const RETRIEVED='2031-01-02';
+  const registry=get('data/evidence/state_source_registry.json');
+  registry.reviewed_at=REVIEWED;
+  for(const s of registry.states)for(const a of s.authorities)a.reviewed_at=REVIEWED;
+  put('data/evidence/state_source_registry.json',registry);
+  const schedules=get('data/evidence/medicaid_dental_fee_schedules.json');
+  for(const s of Object.values(schedules.states))s.retrieved_at=RETRIEVED;
+  put('data/evidence/medicaid_dental_fee_schedules.json',schedules);
   run(PROGRAMMATIC);
   assert.strictEqual(feeRows(),before,'the repair dropped Medicaid fee rows');
+  const healed=get('data/evidence/state_source_registry.json');
+  assert.strictEqual(healed.reviewed_at,REVIEWED,'the repair moved the registry review date');
+  assert.deepStrictEqual(healed.states.flatMap((s)=>s.authorities).map((a)=>a.reviewed_at).filter((d)=>d&&d!==REVIEWED),[],'the repair stamped a review date written into code');
+  const said=get('data/page_families/velocity_page_specs.json').pages.filter((p)=>p.slug.endsWith('/medicaid-dental-coverage/')).map((p)=>JSON.stringify([p.dated_primary_fact,p.sections])).flatMap((t)=>t.match(/retrieved \d{4}-\d{2}-\d{2}/gi)||[]);
+  assert.ok(said.length>0,'no Medicaid page says when its schedule was retrieved');
+  assert.deepStrictEqual([...new Set(said.map((t)=>t.slice(-10)))],[RETRIEVED],'a Medicaid page prints a retrieval date its evidence does not hold');
 }
 try{
   seed();run(PROGRAMMATIC);run(AUTOMATIC);check();
