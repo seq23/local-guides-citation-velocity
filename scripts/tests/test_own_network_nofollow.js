@@ -57,6 +57,23 @@ test('the served-page contract marks the link, not only the helper', () => {
   assert.strictEqual(c.ownNetworkLinks(out).all.length >= 1, true);
 });
 
+test('an internal link points at the URL that answers, not at a redirect', () => {
+  const moves = new Map([['/insights/old', '/neuro/']]);
+  const out = c.directInternalLinks(
+    '<a href="/insights/a.html">a</a><a class="x" href="/insights/old.html#top">b</a>'
+    + '<a href="/dentistry/index.html">c</a><a href="https://example.com/x.html">d</a><a href="//example.com/y.html">e</a>', moves);
+  assert.strictEqual(out,
+    '<a href="/insights/a">a</a><a class="x" href="/neuro/#top">b</a>'
+    + '<a href="/dentistry/">c</a><a href="https://example.com/x.html">d</a><a href="//example.com/y.html">e</a>');
+  assert.match(c.applyAll(page('<a href="/insights/a.html">a</a>'), { route: '/x', exemptFromCap: true }), /href="\/insights\/a">a</);
+});
+
+test('a mailto link is opted out of Cloudflare email obfuscation, once', () => {
+  const once = c.applyAll(page('<a href="mailto:hello@theindustryguides.com">mail</a>'), { route: '/x', exemptFromCap: true });
+  assert.match(once, /<!--email_off--><a href="mailto:hello@theindustryguides\.com">mail<\/a><!--\/email_off-->/);
+  assert.strictEqual(c.keepMailtoLinks(once), once);
+});
+
 test('the check the build runs names a followed own-network link', () => {
   assert.strictEqual(c.ownNetworkLinks('<a href="https://dentistryguides.com/">a</a>').followed.length, 1);
   assert.strictEqual(c.ownNetworkLinks('<a rel="nofollow" href="https://dentistryguides.com/">a</a>').followed.length, 0);

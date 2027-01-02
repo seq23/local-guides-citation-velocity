@@ -703,9 +703,40 @@ function repairSourceUrls(html, sources = null) {
   return out;
 }
 
+// Exact (no wildcard, no placeholder) moves from _redirects, source -> target.
+let exactMoves = null;
+function redirectMap() {
+  if (!exactMoves) {
+    exactMoves = new Map();
+    for (const line of fs.readFileSync(path.join(ROOT, '_redirects'), 'utf8').split('\n')) {
+      const [from, to] = line.trim().split(/\s+/);
+      if (from && from.startsWith('/') && to && to.startsWith('/') && !/[*:]/.test(from + to)) exactMoves.set(from, to);
+    }
+  }
+  return exactMoves;
+}
+
+// An internal link names the URL that answers 200. Cloudflare Pages serves
+// foo.html at /foo and 308s the .html form, and a retired page 301s to its
+// replacement; frozen pages still carry both, so the hop is removed here.
+function directInternalLinks(html, moves = redirectMap()) {
+  return html.replace(/(<a\b[^>]*?\shref=")(\/(?!\/)[^"?#]*)/gi, (m, head, href) => {
+    const clean = href.replace(/\/index\.html$/, '/').replace(/\.html$/, '');
+    return head + (moves.get(href) || moves.get(clean) || clean);
+  });
+}
+
+// Cloudflare rewrites a bare mailto into /cdn-cgi/l/email-protection, which
+// crawlers see as a dead page; these markers opt the address out.
+// https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/
+function keepMailtoLinks(html) {
+  return html.replace(/(<!--email_off-->\s*)?(<a\b[^>]*\shref="mailto:[^"]*"[^>]*>[\s\S]*?<\/a>)/gi,
+    (m, marked, link) => (marked ? m : `<!--email_off-->${link}<!--/email_off-->`));
+}
+
 function applyAll(html, { portfolioHosts = [], org = null, exemptFromCap = false, route = null } = {}) {
   if (!/<html/i.test(html)) return html;
-  let out = repairSourceUrls(html);
+  let out = keepMailtoLinks(directInternalLinks(repairSourceUrls(html)));
   out = normalizeSnippet(out);
   out = ensureSocialTags(out);
   out = consolidateOrganization(out, org);
@@ -727,7 +758,7 @@ module.exports = {
   SITE_HOST, SITE_NAME, SITE_BASE,
   OWNERSHIP_MARKER, OWNERSHIP_TEXT, OWNERSHIP_HTML, GUIDES_INDEX_ROUTE,
   MIN_TITLE_CHARS, MAX_TITLE_CHARS, MIN_DESCRIPTION_CHARS, MAX_DESCRIPTION_CHARS,
-  repairSourceUrls, titleOf, descOf, canonicalOf, bodyOf, decodeEntities,
+  repairSourceUrls, directInternalLinks, keepMailtoLinks, titleOf, descOf, canonicalOf, bodyOf, decodeEntities,
   normalizeSnippet, ensureSocialTags, consolidateOrganization, ensureOwnershipDisclosure,
   capPortfolioLinks, stampIntakeTracking, preferredLinkPerHost, INTAKE_PATH, governedRoutes, isGovernedRoute, isCappableRoute, isSeniorLivingRoute, hopPortfolioLinks, hopHref, unhopHref, HOP_PATH, SENIOR_FAMILY, seniorLivingRoutes, MULTI_TARGET_ROUTES, isMultiTargetRoute, ensureOrderedSteps, howToStepsFrom, STEPS_MARKER, organizationNode, ensureOurGuidesSection, ourGuidesHtml, OUR_GUIDES_MARKER, markOwnNetworkLinks, ownNetworkLinks, ownNetworkHosts, applyAll
 };
