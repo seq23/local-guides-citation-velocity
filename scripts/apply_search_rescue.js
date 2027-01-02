@@ -77,6 +77,7 @@ const VERTICALS = [
 function directory(html, page, pages) {
   const entries = pages.filter(p => p.path !== page.path && (page.path !== '/insights/' || p.page_type === 'Insight'));
   if (!entries.length) throw new Error(`Search rescue: empty directory ${page.path}`);
+  const REVIEWED = '2026-11-02';
   const isInsights = page.path === '/insights/';
   const title = isInsights ? 'Questions and practical decision guides' : 'Guide directory by topic';
   // The intake URL carries no query of its own, so install_served_head_contract.js
@@ -101,7 +102,7 @@ function directory(html, page, pages) {
     + `<h2>What each field covers</h2><ul>${coverage}</ul>`
     + `<h2>Where to ask for local help</h2><p>Every request goes to the canonical guide site for that field, which is the only place that can answer about providers, availability and timing in your area.</p><ul>${intake}</ul>`
     + `<h2>How these guides are written</h2><p>Each guide states its answer first, then the facts it rests on, with the primary source named next to the claim. Government and regulator pages come before trade bodies, and trade bodies before anything a provider publishes about itself. Nothing here is advice about your own case, no guide ranks or endorses a named provider, and no page quotes a price, an outcome or a timeline unless a cited source states it. Where a source has been updated since a guide was reviewed, the review date on the page is the date to trust.</p>`
-    + `<p data-editorial-byline="true">By <a href="/about">The Industry Guides</a> · Updated <time data-review-date="true" datetime="2026-11-02">2026-11-02</time></p></main>`;
+    + `<p data-editorial-byline="true">By <a href="/about">The Industry Guides</a> · Updated <time data-review-date="true" datetime="${REVIEWED}">${REVIEWED}</time></p></main>`;
   const next = html.replace(/<main\b[^>]*>[\s\S]*?<\/main>/i, body);
   // c2: an inner page needs a BreadcrumbList. The rescue directory replaced the
   // built page's <main> but never its schema, so /insights/ and /atlas/ were the
@@ -117,6 +118,8 @@ function directory(html, page, pages) {
   let crumbsPlaced = false;
   return next.replace(/(<script\b[^>]*type=["']application\/ld\+json["'][^>]*>)([\s\S]*?)(<\/script>)/gi, (all, start, raw, end) => {
     let data; try { data = JSON.parse(raw); } catch { return all; }
+    // d4: the schema date is the date the page shows.
+    if (String(data['@id'] || '').endsWith('#review-metadata')) data.dateModified = REVIEWED;
     function visit(node) {
       if (!node || typeof node !== 'object') return;
       if ([].concat(node['@type'] || []).includes('ItemList')) node.itemListElement = entries.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: 'https://theindustryguides.com' + p.path.replace(/\.html$/, ''), name: p.primary_query || p.path }));
